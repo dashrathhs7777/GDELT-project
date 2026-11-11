@@ -1,0 +1,9 @@
+[project]
+name = "gdelt-pulse"
+version = "0.2.0"
+description = "Civilization Pulse: big-data analysis of news-reported events (GDELT)"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]

@@ -1,0 +1,42 @@
+# UNTESTED starter. Verify image tags/config before relying on it.
+# HDFS + Spark + Hive + Kafka + Cassandra. Project dir is mounted at /project in Spark.
+services:
+  namenode:
+    image: apache/hadoop:3.3.6
+    hostname: namenode
+    command: ["hdfs", "namenode"]
+    ports: ["9870:9870", "8020:8020"]
+    environment:
+      ENSURE_NAMENODE_DIR: "/tmp/hadoop-root/dfs/name"
+    env_file: ./hadoop.env
+  datanode:
+    image: apache/hadoop:3.3.6
+    command: ["hdfs", "datanode"]
+    depends_on: [namenode]
+    env_file: ./hadoop.env
+
+  spark-master:
+    image: apache/spark:3.5.3
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+    ports: ["8080:8080", "7077:7077"]
+    volumes: ["..:/project"]
+  spark-worker:
+    image: apache/spark:3.5.3
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    depends_on: [spark-master]
+    volumes: ["..:/project"]
+
+  hive:
+    image: apache/hive:4.0.0
+    environment:
+      SERVICE_NAME: hiveserver2
+    ports: ["10000:10000", "10002:10002"]
+    depends_on: [namenode]
+
+  kafka:
+    image: apache/kafka:3.8.0
+    ports: ["9092:9092"]
+
+  cassandra:
+    image: cassandra:4.1
+    ports: ["9042:9042"]

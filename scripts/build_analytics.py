@@ -1,0 +1,20 @@
+"""Gold country_day -> weekly pulse table + forecasting check (pandas; the inputs are small)."""
+import json
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from gdelt_pulse.analytics.pulse import MEASURES, build  # noqa: E402
+from gdelt_pulse.models.baseline import evaluate  # noqa: E402
+
+if __name__ == "__main__":
+    out = Path(__file__).resolve().parents[1] / "data" / "processed"
+    w = build(pd.read_parquet(out / "country_day.parquet"))
+    w.to_parquet(out / "country_week.parquet", index=False)
+    res = [evaluate(w, m) for m in MEASURES]
+    (out / "forecast_eval.json").write_text(json.dumps(res, indent=2))
+    print(f"country_week: {len(w)} rows, {int(w['scored'].sum())} scored, "
+          f"{w.loc[w['scored'], 'country'].nunique()} countries")
+    print(json.dumps(res, indent=2))

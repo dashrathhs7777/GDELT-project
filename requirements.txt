@@ -1,0 +1,15 @@
+pyspark>=4.0,<4.1      # needs Java 17 (scripts/stack.sh install)
+pandas
+pyarrow
+requests
+duckdb
+fastapi
+uvicorn[standard]
+scikit-learn
+tabulate
+kafka-python-ng
+cassandra-driver
+pytest
+streamlit              # only for the older dashboard/app.py
+plotly                 # only for the older dashboard/app.py
+httpx                  # only for tests/test_api.py
