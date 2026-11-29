@@ -7,12 +7,13 @@ Run: python -m uvicorn app.server:app --port 8000     (from the project root)
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import sys
 from pathlib import Path
 
 import duckdb
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -24,7 +25,7 @@ from gdelt_pulse.reference import countries  # noqa: E402
 
 GOLD = ROOT / "data" / "processed"
 STATIC = Path(__file__).parent / "static"
-TABLES = ("country_day", "country_week", "dyad_month", "root_month", "top_events")
+TABLES = ("country_day", "country_week", "dyad_month", "root_month", "top_events", "country_context")
 
 app = FastAPI(title="Civilization Pulse", docs_url="/api/docs", redoc_url=None)
 
@@ -48,7 +49,11 @@ for t in TABLES:
 def rows(sql: str, params: list | None = None) -> list[dict]:
     cur = db.cursor().execute(sql, params or [])
     cols = [c[0] for c in cur.description]
-    return [dict(zip(cols, r)) for r in cur.fetchall()]
+    return [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
+
+
+def has_table(name: str) -> bool:
+    return bool(rows("SELECT 1 FROM information_schema.tables WHERE table_name = ?", [name]))
 
 
 def load_json(name: str):
@@ -75,11 +80,11 @@ def meta():
     return {"span": span, "world": world, "measures": MEASURES, "min_week_events": MIN_WEEK_EVENTS, "countries": cs,
             "quality": load_json("quality.json"), "engine_check": load_json("engine_check.json"),
             "benchmarks": load_json("benchmarks.json"), "forecast": load_json("forecast_eval.json"),
-            "stream_check": load_json("stream_check.json")}
+            "stream_check": load_json("stream_check.json"), "m1": load_json("m1_eval.json")}
 
 
 @app.get("/api/pulse")
-def pulse(measure: str = "conflict", top: int = 30):
+def pulse(measure: str = "conflict", top: int = Query(30, ge=1, le=100)):
     """Week-by-country deviation grid for the busiest scored countries, plus the most unusual weeks."""
     m = check_measure(measure)
     weeks = [r["w"] for r in rows("SELECT DISTINCT week::DATE::VARCHAR AS w FROM country_week ORDER BY 1")]
@@ -139,19 +144,35 @@ def country(code: str):
         names = countries.cameo()
         for p in partners:
             p["name"] = names.get(p["code"], p["code"])
+    context = None
+    if has_table("country_context"):
+        found = rows("SELECT population, gdp_per_capita, per_million_week, attention_ratio, subregion "
+                     "FROM country_context WHERE country = ?", [code])
+        context = found[0] if found else None
     return {"code": code, "name": countries.name(code), "totals": totals, "weekly": weekly,
-            "world": world, "roots": roots, "partners": partners}
+            "world": world, "roots": roots, "partners": partners, "context": context}
+
+
+@app.get("/api/attention")
+def attention_atlas(limit: int = Query(300, ge=1, le=500)):
+    """Reported events per million residents per week, against the median place in the same region."""
+    if not has_table("country_context"):
+        raise HTTPException(404, "run scripts/fetch_context.py and scripts/build_analytics.py first")
+    return rows("SELECT country AS code, name, region, subregion, population, events_per_week, "
+                "per_million_week, attention_ratio FROM country_context ORDER BY attention_ratio DESC LIMIT ?",
+                [limit])
 
 
 @app.get("/api/events")
-def events(country: str, week: str, limit: int = 6):
+def events(country: str = Query(..., min_length=2, max_length=3), week: dt.date = Query(...),
+           limit: int = Query(6, ge=1, le=50)):
     """Most-mentioned source articles for one country and week."""
     out = rows("""
         SELECT date::DATE::VARCHAR AS date, url, mentions, events, root, "group" AS grp, actor1_name, actor2_name
         FROM top_events
         WHERE country = ? AND date >= ?::DATE AND date < ?::DATE + INTERVAL 7 DAY
         QUALIFY row_number() OVER (PARTITION BY url ORDER BY mentions DESC) = 1
-        ORDER BY mentions DESC LIMIT ?""", [country.upper(), week, week, limit])
+        ORDER BY mentions DESC LIMIT ?""", [country.upper(), week.isoformat(), week.isoformat(), limit])
     for r in out:
         r["action"] = ROOT_NAMES.get(r["root"], "")
     return out

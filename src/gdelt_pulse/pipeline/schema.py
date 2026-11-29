@@ -8,8 +8,10 @@ Only the fields we actually use are named here; the rest are kept positional.
 USED = {
     0: "GLOBALEVENTID",
     1: "SQLDATE",          # YYYYMMDD
+    5: "Actor1Code",       # full CAMEO actor code, e.g. "OPP", "ISRGOV"; verified 2024-04-01
     6: "Actor1Name",
     7: "Actor1CountryCode",   # verified on real data 2024-01-01 (6 is Actor1Name)
+    15: "Actor2Code",      # verified 2024-04-01
     16: "Actor2Name",
     17: "Actor2CountryCode",  # verified (16 is Actor2Name)
     26: "EventCode",
@@ -19,6 +21,7 @@ USED = {
     31: "NumMentions",
     33: "NumArticles",
     34: "AvgTone",
+    50: "ActionGeo_FullName",  # e.g. "Delaware County, Pennsylvania, United States"; verified 2024-04-01
     51: "ActionGeo_CountryCode",
     56: "DATEADDED",        # YYYYMMDD; the date the event entered the daily file
     57: "SOURCEURL",
@@ -44,3 +47,9 @@ ROOT_NAMES = {
     "16": "Reduce relations", "17": "Coerce", "18": "Assault", "19": "Fight",
     "20": "Use unconventional mass violence",
 }
+
+# Near-duplicates: GDELT often codes one real-world event several times, once per article,
+# each with its own GLOBALEVENTID. Following Hong et al. (2025, Data 10(10):158), records with the
+# same participants, event type and location within the same day are treated as one event.
+# Those authors measured about 20% redundancy this way. The key, in this order:
+NEAR_DUP_KEY = ("SQLDATE", "Actor1Code", "Actor2Code", "EventCode", "ActionGeo_FullName")

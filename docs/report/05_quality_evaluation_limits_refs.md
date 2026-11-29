@@ -18,11 +18,11 @@ The GDELT 1.0 event archive is produced by automated machine coding of news repo
 
 The central confound is that the number of recorded events of any type grows and shrinks with total news volume. A rise in raw protest counts in a country-month may reflect only an increase in overall reporting. To separate the two, the aggregation step computes `total_events` per country-month and expresses each category as a share (`protest_share`, `conflict_share`, `cooperation_share`), that is, category count divided by total events for the same country and month. Shares answer a different question from counts: they describe the composition of reported activity, not its absolute level.
 
-Normalization is not a complete remedy. Shares are themselves affected by compositional effects (a surge in one category lowers the shares of the others), by small denominators in low-coverage countries (which yield volatile shares), and by the possibility that coverage shifts are themselves category-specific, for example conflict being covered more intensively than cooperation. The analysis therefore reports raw counts and shares side by side, and treats low-volume country-months with caution, for instance through a minimum-volume threshold [TBD: threshold chosen after inspecting the observed distribution].
+Normalization is not a complete remedy. Shares are themselves affected by compositional effects (a surge in one category lowers the shares of the others), by small denominators in low-coverage countries (which yield volatile shares), and by the possibility that coverage shifts are themselves category-specific, for example conflict being covered more intensively than cooperation. The analysis therefore reports raw counts and shares side by side, and treats low-volume country-months with caution, for instance through a minimum-volume threshold (chosen after inspecting the distribution: a week is scored only with at least 1,000 events, and a place needs 12 such weeks; at a 200-event cutoff the top "anomalies" were Grenada and Luxembourg, see `conversations/DECISIONS.md`).
 
 ### 6.4 Temporal leakage and the chronological split
 
-The forecasting task predicts a country's next-month value from information available up to the current month. A random train/test split would place later months in the training set and earlier months in the test set, allowing the model to exploit information from the future relative to the observations it is evaluated on. Because the series are autocorrelated and affected by shared global shocks, such a split would produce optimistic and invalid error estimates. We therefore use a chronological holdout: all months before a cutoff are used for training and all months at or after the cutoff for testing (`time_split` in `models/baseline.py`). All features are lagged so that the feature vector for month *t* uses only data from months up to *t*−1 [verify once feature construction is implemented]. Any normalization statistic, such as a country mean or scaling factor, must be computed on the training period only and then applied to the test period. The cutoff date itself is TBD pending the final date span.
+The forecasting task predicts a country's next-month value from information available up to the current month. A random train/test split would place later months in the training set and earlier months in the test set, allowing the model to exploit information from the future relative to the observations it is evaluated on. Because the series are autocorrelated and affected by shared global shocks, such a split would produce optimistic and invalid error estimates. We therefore use a chronological holdout: all months before a cutoff are used for training and all months at or after the cutoff for testing (`time_split` in `models/baseline.py`). All features are lagged so that the feature vector for month *t* uses only data from months up to *t*−1 (checked by `tests/test_models.py::test_features_look_backwards_only`). Any normalization statistic, such as a country mean or scaling factor, must be computed on the training period only and then applied to the test period. The implemented evaluation works by week rather than month and uses a rolling origin: for each test week every model is refitted on all earlier weeks and predicts that week only (`models/m1_gbm.py`).
 
 ### 6.5 Ethical framing
 
@@ -46,35 +46,39 @@ To observe behaviour as the input grows, we will run the pipeline on nested slic
 
 ### 7.4 Model metrics
 
-The forecasting target is the next-month value, for example `protest_share`, per country. Candidate models are the persistence baseline (next month equals this month, `persistence_baseline`) and a transparent model using lagged features, whose form is TBD. Both are evaluated on the chronological holdout. The primary metrics are mean absolute error (MAE) and root mean squared error (RMSE) on the test months. The headline claim is the relative change in error against persistence, expressed as a ratio of model error to baseline error; a ratio below one indicates improvement. Because pooled errors are dominated by countries with volatile or high-volume series, we additionally report per-country MAE and RMSE and the number and proportion of countries where the model beats the baseline. Where the sample permits, we will give an uncertainty estimate, for example a bootstrap over country-months, noting that observations are serially dependent so such intervals are approximate [verify method]. If persistence is not beaten, this is reported as a result.
+The forecasting target is the next-month value, for example `protest_share`, per country. Candidate models are the persistence baseline (next month equals this month, `persistence_baseline`) and models using lagged features: ridge regression and gradient-boosted trees (M1, LightGBM), with two further baselines, the mean of the last four weeks and the place's own median of all earlier weeks. Both are evaluated on the chronological holdout. The primary metrics are mean absolute error (MAE) and root mean squared error (RMSE) on the test months. The headline claim is the relative change in error against persistence, expressed as a ratio of model error to baseline error; a ratio below one indicates improvement. Because pooled errors are dominated by countries with volatile or high-volume series, we additionally report per-country MAE and RMSE and the number and proportion of countries where the model beats the baseline. Where the sample permits, we will give an uncertainty estimate, for example a bootstrap over country-months, noting that observations are serially dependent so such intervals are approximate [verify method]. If persistence is not beaten, this is reported as a result.
 
 ### 7.5 Template results tables
 
 **Table 1. Data volume and cleaning (per slice).**
 
-| Slice | Days | Compressed MB | Raw rows | After dedup | After filters | Country-months | Output MB |
+| Slice | Days | Compressed MB | Raw rows | After dedup | After filters | Place-days | Output |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1x | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| 2x | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| 4x | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| 6 months (measured) | 182 | about 1,500 | 23,395,578 | 23,395,578 | 22,399,030 | 40,419 | gold tables a few MB |
+| 12 months | not run | | | | | | |
+| 24 months | not run (download blocked from the build sandbox; run `scripts/pilot_download.py --end 2025-12-31` locally) | | | | | | |
 
-**Table 2. Engine runtime (median of TBD runs; cold / warm).**
+**Table 2. Engine runtime (single runs, warm, one node; `reports/benchmarks.md`).**
 
-| Slice | Engine | Partitions | Cold (s) | Warm (s) | Rows/s | Output matches |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1x | MapReduce | TBD | TBD | TBD | TBD | TBD |
-| 1x | Spark | TBD | TBD | TBD | TBD | TBD |
-| 2x | MapReduce | TBD | TBD | TBD | TBD | TBD |
-| 2x | Spark | TBD | TBD | TBD | TBD | TBD |
-| 4x | MapReduce | TBD | TBD | TBD | TBD | TBD |
-| 4x | Spark | TBD | TBD | TBD | TBD | TBD |
+| Slice | Engine | Task | Seconds | Rows/s | Output matches |
+| --- | --- | --- | ---: | ---: | --- |
+| 6 months | MapReduce (LocalJobRunner) | count by place, month, kind | 94.2 | about 248,000 | 5,858 keys, 0 differ |
+| 6 months | Spark `local[4]` | same count | 87.5 | about 267,000 | 5,858 keys, 0 differ |
+| 6 months | pandas, one core | place-day counts | 90.5 | about 258,000 | 40,419 rows, 0 differ |
 
-**Table 3. Forecast error on the chronological holdout (target: TBD).**
+The scaling series (larger slices, repeated cold and warm runs, more cores or nodes) is still to do; see `docs/PROPOSAL.md`, section 2.1.
 
-| Method | Train span | Test span | MAE | RMSE | Ratio to persistence (MAE) | Countries improved |
-| --- | --- | --- | --- | --- | --- | --- |
-| Persistence | TBD | TBD | TBD | TBD | 1.00 | n/a |
-| Lagged model | TBD | TBD | TBD | TBD | TBD | TBD |
+**Table 3. Next-week share forecast, mean absolute error in percentage points (rolling origin over the last 8 weeks from 2024-05-06; 89 places; `reports/m1_model.md`).**
+
+| Method | Protest | Conflict | Cooperation | Conflict MAE / persistence |
+| --- | ---: | ---: | ---: | ---: |
+| Same as last week | 0.48 | 2.37 | 4.11 | 1.00 |
+| Mean of last 4 weeks | 0.43 | 2.17 | 3.83 | 0.92 |
+| Own median of earlier weeks | 0.39 | 2.14 | 3.80 | 0.90 |
+| Ridge, same features | 0.49 | 2.14 | 3.60 | 0.90 |
+| M1: gradient-boosted trees | 0.43 | 2.14 | 3.67 | 0.91 |
+
+M1 beats all three baselines only for cooperation, and there the paired sign test against the best baseline is not significant; for protest the place's own median is best. With 25 usable weeks this checks the method, it is not the verdict; the 2-year slice is needed for that.
 
 ## 8. Limitations and Threats to Validity
 
@@ -105,7 +109,7 @@ The following gaps were identified by inspecting the repository and are stated h
 
 ## 9. Conclusion
 
-This project asks how reported protest, conflict and cooperation change across countries and months in a real slice of the GDELT 1.0 daily event archive, and builds a pipeline across HDFS, Hadoop MapReduce, Spark, Hive, Kafka, Cassandra and Streamlit to answer it. The quality discussion establishes the interpretive boundary: GDELT records reported events, subject to coverage bias, translation and coding error and duplication, and raw counts are confounded by news volume. Normalizing category counts by total volume, using lagged features, and evaluating forecasts on a chronological holdout against a persistence baseline are the principal methodological safeguards. The evaluation plan specifies what will be measured, how MapReduce and Spark are to be compared under equal semantics, how scaling and caching will be examined, and how model error will be reported overall and per country. The limitations section records implementation gaps that must be resolved before any measurement is credited. At the time of writing, no benchmark or model result has been produced, so the report makes no performance or accuracy claim; all quantitative cells are marked TBD pending measured runs. The work is exploratory and descriptive, and its outputs must not be read as ground truth about events or as causal evidence about policy.
+This project asks how reported protest, conflict and cooperation change across countries and months in a real slice of the GDELT 1.0 daily event archive, and builds a pipeline across HDFS, Hadoop MapReduce, Spark, Hive, Kafka, Cassandra and Streamlit to answer it. The quality discussion establishes the interpretive boundary: GDELT records reported events, subject to coverage bias, translation and coding error and duplication, and raw counts are confounded by news volume. Normalizing category counts by total volume, using lagged features, and evaluating forecasts on a chronological holdout against a persistence baseline are the principal methodological safeguards. The evaluation plan specifies what will be measured, how MapReduce and Spark are to be compared under equal semantics, how scaling and caching will be examined, and how model error will be reported overall and per country. The limitations section records implementation gaps that must be resolved before any measurement is credited. Single-node benchmarks and a first model comparison have now been measured on a half-year slice (Tables 1 to 3); the scaling experiment and the multi-year model run remain to be done, so the report makes no claim about speed-up or forecasting skill. The work is exploratory and descriptive, and its outputs must not be read as ground truth about events or as causal evidence about policy.
 
 ## 10. References
 

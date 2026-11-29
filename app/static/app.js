@@ -261,11 +261,19 @@ function renderPlace() {
   const p = state.place, m = state.measure;
   $("place-name").textContent = p.name;
   const worldAll = state.meta.world;
-  $("figures").replaceChildren(...["conflict", "protest", "cooperation"].map((k) =>
+  const figs = ["conflict", "protest", "cooperation"].map((k) =>
     el("div", { class: k === m ? "on" : "" },
       el("dt", { text: LABEL[k] }),
       el("dd", {}, pct1(p.totals[`${k}_share`]),
-        el("small", { text: worldAll[k] !== null ? `world ${pct1(worldAll[k])}` : `of ${int.format(p.totals.events)} events` })))));
+        el("small", { text: worldAll[k] !== null ? `world ${pct1(worldAll[k])}` : `of ${int.format(p.totals.events)} events` }))));
+  if (p.context) {
+    const r = p.context.attention_ratio;
+    figs.push(el("div", { class: "wide", title: "Reported events located here, per million residents per week, against the median place in the same UN region. Measures press attention, not activity." },
+      el("dt", { text: "Coverage for its size" }),
+      el("dd", {}, `${r >= 1 ? r.toFixed(1) : r.toFixed(2)}×`,
+        el("small", { text: `${int.format(Math.round(p.context.per_million_week))} per million a week, vs ${p.context.subregion} median` }))));
+  }
+  $("figures").replaceChildren(...figs);
   $("chart-title").textContent = `${LABEL[m]} as a share of reported events, by week`;
   lineChart($("chart"), p);
   volumeChart($("volume"), p);

@@ -32,19 +32,16 @@ def spark_same_count(raw_glob: str) -> tuple[int, float]:
     import time
 
     from .clean_aggregate import read_raw
-    from .schema import CONFLICT_ROOTS, COOPERATION_ROOTS, MAX_LAG_DAYS, PROTEST_ROOTS
+    from .rules_spark import group_of, is_kept, to_date
 
     spark = get_spark("gdelt_same_count")
     spark.sparkContext.setLogLevel("ERROR")
     t = time.time()
     df = (read_raw(spark, raw_glob)
-          .withColumn("date", F.expr("to_date(try_to_timestamp(SQLDATE, 'yyyyMMdd'))"))
-          .withColumn("added", F.expr("to_date(try_to_timestamp(DATEADDED, 'yyyyMMdd'))"))
-          .filter(F.col("date").isNotNull() & (F.col("ActionGeo_CountryCode") != ""))
-          .filter(F.datediff("added", "date") <= MAX_LAG_DAYS)
-          .withColumn("group", F.when(F.col("EventRootCode").isin(*PROTEST_ROOTS), "protest")
-                      .when(F.col("EventRootCode").isin(*CONFLICT_ROOTS), "conflict")
-                      .when(F.col("EventRootCode").isin(*COOPERATION_ROOTS), "cooperation").otherwise("other")))
+          .withColumn("date", to_date("SQLDATE"))
+          .withColumn("added", to_date("DATEADDED"))
+          .filter(is_kept(F.col("date"), F.col("added"), F.col("ActionGeo_CountryCode")))
+          .withColumn("group", group_of(F.col("EventRootCode"))))
     out = df.groupBy("ActionGeo_CountryCode", F.date_format("date", "yyyyMM"), "group").count().collect()
     secs = time.time() - t
     spark.stop()

@@ -1,10 +1,17 @@
 """Spark Structured Streaming: Kafka topic of raw GDELT rows -> running country-day counts
 in Cassandra.
 
-Same rules as the batch job (schema.py): needs a place and a date, drops late-reported
-events, classifies by CAMEO root. Output mode is "update": each micro-batch emits the new
-totals for the country-days it touched, and the sink overwrites those rows, so a replayed
-batch cannot double count (idempotent upsert on the primary key).
+Same rules as the batch job (rules_spark.py): needs a place and a date, drops late-reported
+events, classifies by CAMEO root, and keeps one row per GLOBALEVENTID. Output mode is
+"update": each micro-batch emits the new totals for the country-days it touched, and the sink
+overwrites those rows, so a replayed micro-batch cannot double count (idempotent upsert on the
+primary key).
+
+Repeated event IDs (for example the same daily file sent to the topic twice) are dropped with
+dropDuplicatesWithinWatermark, keyed on the event ID, with the date the event was added as
+event time. IDs are remembered for DEDUPE_WINDOW after the newest added date seen; the window
+matches the 7-day lateness rule, so the state holds about a week of IDs. A copy arriving after
+that is treated as late and dropped, never double counted.
 
 The Kafka connector jars are fetched by `scripts/stack.sh install` into $GP_HOME/jars
 (plain downloads; Spark's own --packages resolver could not reach Maven from this machine).
@@ -13,43 +20,75 @@ Run: python scripts/run_stream.py           (processes everything in the topic, 
 """
 from __future__ import annotations
 
-import json
 import os
 import time
+from functools import partial
 from pathlib import Path
 
 from pyspark.sql import SparkSession, functions as F
 
-from .schema import PROTEST_ROOTS, CONFLICT_ROOTS, COOPERATION_ROOTS, MAX_LAG_DAYS
+from .rules_spark import count_group, group_of, is_kept, to_date
+from .schema import MAX_LAG_DAYS
 
 ROOT = Path(__file__).resolve().parents[3]
 GP_HOME = Path(os.environ.get("GP_HOME", Path.home() / ".local/share/gdelt-pulse"))
-DDL = ["CREATE KEYSPACE IF NOT EXISTS gdelt WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1}",
-       """CREATE TABLE IF NOT EXISTS gdelt.country_day_stream (
+KEYSPACE = ("CREATE KEYSPACE IF NOT EXISTS gdelt WITH replication = "
+            "{'class': 'SimpleStrategy', 'replication_factor': 1}")
+TABLE = """CREATE TABLE IF NOT EXISTS gdelt.{name} (
             country text, date date, protest bigint, conflict bigint, cooperation bigint, other bigint,
-            total_events bigint, PRIMARY KEY ((country), date))"""]
+            total_events bigint, PRIMARY KEY ((country), date))"""
+# Replays and the live feed write to separate tables: each streaming query owns the running totals
+# of its table, and two queries upserting the same rows would overwrite each other's counts.
+REPLAY_TABLE, LIVE_TABLE = "country_day_stream", "country_day_live"
 COLS = ["country", "date", "protest", "conflict", "cooperation", "other", "total_events"]
+DEDUPE_WINDOW = f"{MAX_LAG_DAYS + 1} days"
 
 
-def to_cassandra(batch, batch_id: int) -> None:
+def events(lines, dedupe_window: str = DEDUPE_WINDOW):
+    """Raw TSV lines (a string or binary column named `value`) -> cleaned, deduplicated events."""
+    f = F.split(F.col("value").cast("string"), "\t")
+    ev = (lines.select(f[0].alias("id"), f[1].alias("d"), f[28].alias("root"), f[51].alias("country"),
+                       f[56].alias("a"))
+          .withColumn("date", to_date("d"))
+          .withColumn("added", to_date("a"))
+          .filter(is_kept(F.col("date"), F.col("added"), F.col("country")))
+          .withColumn("group", group_of(F.col("root"))))
+    if dedupe_window:
+        ev = (ev.withColumn("added_ts", F.col("added").cast("timestamp"))
+                .withWatermark("added_ts", dedupe_window)
+                .dropDuplicatesWithinWatermark(["id"]))
+    return ev
+
+
+def country_day_counts(ev):
+    return ev.groupBy("country", "date").agg(
+        count_group("protest"), count_group("conflict"), count_group("cooperation"),
+        count_group("other"), F.count("*").alias("total_events"))
+
+
+def to_cassandra(batch, batch_id: int, table: str = REPLAY_TABLE) -> None:
     from cassandra.cluster import Cluster
     from cassandra.concurrent import execute_concurrent_with_args
 
     rows = [tuple(r) for r in batch.select(*COLS).collect()]  # one micro-batch of aggregates: small
     s = Cluster(["127.0.0.1"]).connect()
-    q = s.prepare(f"INSERT INTO gdelt.country_day_stream ({', '.join(COLS)}) VALUES ({', '.join('?' * len(COLS))})")
+    q = s.prepare(f"INSERT INTO gdelt.{table} ({', '.join(COLS)}) VALUES ({', '.join('?' * len(COLS))})")
     execute_concurrent_with_args(s, q, rows, concurrency=32)
     s.cluster.shutdown()
-    print(f"micro-batch {batch_id}: upserted {len(rows)} country-day rows")
+    print(f"micro-batch {batch_id}: upserted {len(rows)} country-day rows into gdelt.{table}", flush=True)
 
 
-def run(topic: str = "gdelt.events", bootstrap: str = "localhost:9092") -> dict:
+def run(topic: str = "gdelt.events", bootstrap: str = "localhost:9092", live: bool = False) -> dict:
+    """Replay mode (default): read everything in the topic, then stop.
+    Live mode: keep running, one micro-batch a minute, for scripts/gdelt_live.py's feed."""
     from cassandra.cluster import Cluster
 
+    table = LIVE_TABLE if live else REPLAY_TABLE
     s = Cluster(["127.0.0.1"]).connect()
-    for ddl in DDL:
-        s.execute(ddl)
-    s.execute("TRUNCATE gdelt.country_day_stream")
+    s.execute(KEYSPACE)
+    s.execute(TABLE.format(name=table))
+    if not live:  # a replay starts from an empty table; a live run resumes from its checkpoint
+        s.execute(f"TRUNCATE gdelt.{table}")
     s.cluster.shutdown()
 
     scratch = GP_HOME / "spark-tmp"
@@ -60,24 +99,16 @@ def run(topic: str = "gdelt.events", bootstrap: str = "localhost:9092") -> dict:
              .config("spark.jars", ",".join(str(j) for j in sorted((GP_HOME / "jars").glob("*.jar"))))
              .getOrCreate())
     spark.sparkContext.setLogLevel("ERROR")
-    f = F.split(F.col("value").cast("string"), "\t")
-    ev = (spark.readStream.format("kafka").option("kafka.bootstrap.servers", bootstrap)
-          .option("subscribe", topic).option("startingOffsets", "earliest")
-          .option("maxOffsetsPerTrigger", 100000).load()
-          .select(f[1].alias("d"), f[28].alias("root"), f[51].alias("country"), f[56].alias("a"))
-          .withColumn("date", F.expr("to_date(try_to_timestamp(d, 'yyyyMMdd'))"))
-          .withColumn("added", F.expr("to_date(try_to_timestamp(a, 'yyyyMMdd'))"))
-          .filter(F.col("date").isNotNull() & F.col("country").isNotNull() & (F.col("country") != ""))
-          .filter(F.datediff("added", "date") <= MAX_LAG_DAYS))
-    is_ = lambda roots: F.col("root").isin(*roots).cast("long")
-    agg = ev.groupBy("country", "date").agg(
-        F.sum(is_(PROTEST_ROOTS)).alias("protest"), F.sum(is_(CONFLICT_ROOTS)).alias("conflict"),
-        F.sum(is_(COOPERATION_ROOTS)).alias("cooperation"), F.count("*").alias("total_events"))
-    agg = agg.withColumn("other", F.col("total_events") - F.col("protest") - F.col("conflict") - F.col("cooperation"))
+    lines = (spark.readStream.format("kafka").option("kafka.bootstrap.servers", bootstrap)
+             .option("subscribe", topic).option("startingOffsets", "earliest")
+             .option("maxOffsetsPerTrigger", 100000).load())
+    agg = country_day_counts(events(lines))
     t = time.time()
-    q = (agg.writeStream.outputMode("update").foreachBatch(to_cassandra)
-         .option("checkpointLocation", (GP_HOME / "checkpoints" / f"stream-{int(t)}").as_uri())  # file://, not HDFS
-         .trigger(availableNow=True).start())
+    # A live run keeps one checkpoint, so a restart resumes where it stopped (offsets and dedupe state).
+    ckpt = GP_HOME / "checkpoints" / ("stream-live" if live else f"stream-{int(t)}")
+    w = (agg.writeStream.outputMode("update").foreachBatch(partial(to_cassandra, table=table))
+         .option("checkpointLocation", ckpt.as_uri()))  # file://, not HDFS
+    q = w.trigger(processingTime="1 minute").start() if live else w.trigger(availableNow=True).start()
     q.awaitTermination()
     prog = q.recentProgress
     res = {"micro_batches": len([p for p in prog if p["numInputRows"] > 0]),

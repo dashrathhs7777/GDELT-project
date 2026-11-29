@@ -6,6 +6,7 @@ duckdb
 fastapi
 uvicorn[standard]
 scikit-learn
+lightgbm               # M1 model (scripts/train_m1.py)
 tabulate
 kafka-python-ng
 cassandra-driver

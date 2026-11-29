@@ -17,11 +17,21 @@ Done and run on real data (11 Nov 2026: 182 days, 23,395,578 rows; numbers in `r
 - [x] 12a. Baselines vs one small ridge model, chronological split (method check only; 26 weeks is too little)
 - [x] 13. Weekly deviation scores + new interface (`app/`, design notes in `docs/DESIGN.md`)
 
+Done 24 Nov 2026:
+
+- [x] 15. MapReduce dedupe as a two-stage job: `scripts/run_mapreduce_dedupe.sh` (stage 1 keyed on GLOBALEVENTID, dedupe combiner; stage 2 the original count). Same counts as one-stage on a real day file, and on that file fed in twice. Not yet timed on Hadoop
+- [x] 16. `docs/report/*.md` updated with the measured numbers (remaining TBDs are things not yet measured). The PDF guide is still the 3-day pilot version
+- [x] 17. CI: `.github/workflows/tests.yml` (pytest on Python 3.10 and 3.12, plus the MapReduce scripts run through a pipe). Runs once the repo is pushed to GitHub
+- [x] 19. Outside context data: World Bank population and GDP, FIPS/ISO crosswalk, land borders (`scripts/fetch_context.py`, `reference/context.py`)
+- [x] 20. Attention atlas, first cut (proposal A5): coverage per million people against the region median (`reports/attention.md`, `/api/attention`, a "Coverage for its size" figure in the interface)
+- [x] 21. Code review fixes: one source of Spark cleaning rules, stream drops repeated IDs, downloads verified, API input limits, installable package + ruff (`collab/log/2026-11-24.md`)
+- [x] 22. Near-duplicates (research: Hong et al. 2025) in Spark, MapReduce (`NEAR=1`) and pandas: 13.2% of records (`reports/near_duplicates.md`)
+- [x] 23. GDELT 2.0 live feed into Kafka (`scripts/gdelt_live.py`, `run_stream.py --live`); tested offline, not yet run live
+- [x] 12b (part). M1 (LightGBM) with rolling-origin evaluation against three baselines and ridge (`scripts/train_m1.py`, `reports/m1_model.md`). Run on the 6-month slice only
+
 Open:
 
-- [ ] 12b. A real model on 2+ years of data (proposals M1, M2 in `docs/PROPOSAL.md`; nothing trained yet)
+- [ ] 12b. Rerun M1 on 2+ years, then M2 (`docs/PROPOSAL.md`). Blocked on data: download 2024-07-01 to 2025-12-31 (`python scripts/pilot_download.py --start 2024-01-01 --end 2025-12-31`), then rerun the pipeline, `build_analytics.py` and `train_m1.py`
 - [ ] 14. Multi-node run (YARN or Docker Compose or cloud VMs) and a scaling experiment (input size x cores)
-- [ ] 15. MapReduce dedupe as a two-stage job (this slice has zero duplicate IDs, so it has not mattered yet)
-- [ ] 16. Update `docs/report/*.md` and the PDF guide: both still describe the 3-day pilot and say TBD where numbers now exist
-- [ ] 17. `git init` + CI
+- [ ] 16b. Regenerate the PDF guide from the updated report
 - [ ] 18. Decide final date span, rubric, deadline (see `docs/PROPOSAL.md` section 5)

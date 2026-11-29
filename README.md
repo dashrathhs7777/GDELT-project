@@ -5,7 +5,10 @@ daily event files, cleans and aggregates them with Hadoop MapReduce and Spark, a
 and when the mix of news-reported protest, conflict and cooperation departed from each
 country's own usual level.
 
+- **Start here if you are working on it:** `collab/` (status, plan, demo script, research notes)
 - What was measured: `reports/benchmarks.md` and `reports/findings.md`
+- First model against baselines: `reports/m1_model.md`; coverage per person by place: `reports/attention.md`;
+  near-duplicate events (the same event coded once per article): `reports/near_duplicates.md`
 - What could come next, including model training: `docs/PROPOSAL.md`
 - Why the interface looks the way it does: `docs/DESIGN.md`
 - Course report drafts: `docs/report/`, textbook-style guide: `reports/Civilization_Pulse_Project_Guide.pdf`
@@ -27,6 +30,7 @@ gold ──pandas──> country_week (robust weekly deviation scores) + forecas
 gold ──Cassandra──> gdelt.country_day          (partition = country, clustering = date)
 staged ──Kafka replay──> Spark Structured Streaming ──> Cassandra gdelt.country_day_stream
 gold (local Parquet copy) ──DuckDB + FastAPI──> the interface (app/)
+country_week + World Bank population/GDP + borders ──> M1 model (LightGBM) and attention atlas
 ```
 
 ## Run it
@@ -40,6 +44,8 @@ python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt 
 source scripts/stack.sh env                   # puts java, hdfs, hadoop, kafka on PATH
 
 python scripts/pilot_download.py --start 2024-01-01 --days 182   # 1.5 GB, resumable
+# or the proposed 2-year slice (about 6 GB): --start 2024-01-01 --end 2025-12-31
+python scripts/fetch_context.py                                  # population, GDP, codes, borders (2 MB)
 python scripts/stage.py                                          # zip -> gz
 scripts/stack.sh hdfs-start
 hdfs dfs -mkdir -p /gdelt/raw && hdfs dfs -put data/staged/*.gz /gdelt/raw/
@@ -48,7 +54,11 @@ python scripts/run_pipeline.py --raw 'hdfs://localhost:9000/gdelt/raw/*.gz' --wa
 scripts/run_mapreduce.sh                      # the same count with Hadoop Streaming
 python scripts/verify_engines.py              # MapReduce vs Spark, key by key
 python scripts/hive_tables.py                 # Hive tables + reports/findings.md
-python scripts/build_analytics.py             # weekly deviation scores + forecasting check
+scripts/run_mapreduce_dedupe.sh               # two-stage variant that drops repeated event IDs
+python scripts/verify_engines.py hdfs://localhost:9000/gdelt country_month_group_dedup
+python scripts/build_analytics.py             # weekly deviation scores, forecasting check, attention atlas
+python scripts/train_m1.py                    # M1 vs baselines -> reports/m1_model.md
+python scripts/near_duplicates.py             # near-duplicate share -> reports/near_duplicates.md
 python scripts/make_benchmarks.py             # reports/benchmarks.md
 
 python -m uvicorn app.server:app --port 8000  # the interface: http://localhost:8000
@@ -64,9 +74,13 @@ scripts/stack.sh cassandra-start && PYTHONPATH=src python -m gdelt_pulse.serving
 scripts/stack.sh kafka-start
 python scripts/kafka_replay.py --days 20240401 20240402
 python scripts/run_stream.py
+
+# live instead of replay: GDELT 2.0 publishes a file every 15 minutes
+python scripts/gdelt_live.py                 # poller -> Kafka (needs network to data.gdeltproject.org)
+python scripts/run_stream.py --live          # keeps running -> Cassandra gdelt.country_day_live
 ```
 
-Tests: `python -m pytest` (no JVM needed).
+Tests: `python -m pytest` (no JVM needed). CI runs them on every push (`.github/workflows/tests.yml`).
 
 ## Layout
 
@@ -74,16 +88,16 @@ Tests: `python -m pytest` (no JVM needed).
 | --- | --- |
 | `src/gdelt_pulse/ingest` | Download with provenance log; zip to gzip staging |
 | `src/gdelt_pulse/pipeline` | Schema and rules, Spark batch job, Spark streaming job, pandas oracle, engine check |
-| `src/gdelt_pulse/mapreduce` | Hadoop Streaming mapper and reducer |
-| `src/gdelt_pulse/analytics` | Weekly deviation scores |
-| `src/gdelt_pulse/models` | Baselines and one small model, chronological split |
+| `src/gdelt_pulse/mapreduce` | Hadoop Streaming mapper and reducer; two-stage dedupe mapper and reducer |
+| `src/gdelt_pulse/analytics` | Weekly deviation scores; attention atlas |
+| `src/gdelt_pulse/models` | Baselines, ridge, and M1 (gradient-boosted trees, rolling origin) |
 | `src/gdelt_pulse/serving` | Cassandra loader |
-| `src/gdelt_pulse/reference` | GDELT country code lookups (FIPS places, CAMEO actors) |
+| `src/gdelt_pulse/reference` | GDELT country code lookups (FIPS places, CAMEO actors); outside context (ISO codes, population, GDP, borders) |
 | `app/` | Read API (DuckDB over gold Parquet) and the interface |
 | `dashboard/` | Earlier Streamlit dashboard; still runs on `data/processed/country_day.parquet` |
 | `scripts/` | Entry points, `stack.sh` for the local services |
 | `infra/` | Docker Compose starter (untested; superseded by `scripts/stack.sh` for now) |
-| `data/` | `raw`, `staged`, `processed` (gold copies the app reads); all gitignored |
+| `data/` | `raw`, `staged`, `processed` (gold copies the app reads), `external` (context datasets); all gitignored |
 | `reports/`, `docs/`, `conversations/` | Results, proposal, design notes, decision log |
 
 ## Reading the results

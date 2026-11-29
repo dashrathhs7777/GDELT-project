@@ -1,9 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "gdelt-pulse"
-version = "0.2.0"
+version = "0.3.0"
 description = "Civilization Pulse: big-data analysis of news-reported events (GDELT)"
 requires-python = ">=3.10"
+# The core needed by the analytics, the models, the interface and the tests.
+dependencies = ["pandas", "pyarrow", "requests", "duckdb", "fastapi", "uvicorn[standard]",
+                "scikit-learn", "lightgbm"]
+
+[project.optional-dependencies]
+# The big-data stack (also needs Java 17+, see scripts/stack.sh) and the older dashboard.
+spark = ["pyspark>=4.0,<4.1"]
+serving = ["kafka-python-ng", "cassandra-driver"]
+dashboard = ["streamlit", "plotly"]
+dev = ["pytest", "httpx", "ruff", "tabulate"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"gdelt_pulse.reference" = ["*.tsv"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM"]
+ignore = ["B008"]  # FastAPI's Query(...) defaults are the intended pattern

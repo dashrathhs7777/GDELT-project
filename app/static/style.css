@@ -144,6 +144,7 @@ h3 { font-weight: 640; font-size: 0.95rem; margin-top: 30px; }
 .figures dd { font-size: 1.5rem; font-weight: 680; font-stretch: 106%; line-height: 1.15; margin-top: 2px; }
 .figures small { display: block; font-size: 0.8rem; font-weight: 400; font-stretch: 90%; color: var(--ink-3); margin-top: 2px; }
 .figures .on dt { color: var(--ink); font-weight: 600; }
+.figures .wide { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--rule); }
 
 .chart { margin-top: 8px; position: relative; }
 .keys { display: flex; gap: 18px; font-size: 0.84rem; color: var(--ink-2); font-stretch: 92%; margin-bottom: 6px; }

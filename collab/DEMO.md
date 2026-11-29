@@ -1,0 +1,160 @@
+# Demo script: Civilization Pulse (about 12 minutes)
+
+The story in one line: **"Global news reports 100,000+ events a day. We built a pipeline on
+HDFS, MapReduce, Spark, Hive, Kafka and Cassandra that turns 23 million of them into a
+page showing where the world departed from its own normal, and we checked every number
+two ways."**
+
+Every number below comes from `reports/benchmarks.md`, `reports/findings.md`,
+`reports/near_duplicates.md` or `reports/m1_model.md`. If you rerun on more data, the numbers
+change; the commands do not.
+
+---
+
+## 0. The day before (30 minutes, do not skip)
+
+On the laptop you will present from (Linux or WSL, 7 GB RAM is enough if you start services
+one at a time):
+
+```bash
+cd "GDELT project" && . .venv/bin/activate && source scripts/stack.sh env
+python -m pytest -q                       # expect all green (Spark tests need Java 17+)
+scripts/stack.sh hdfs-start && hdfs dfs -ls /gdelt/raw | head -3   # files are there
+scripts/stack.sh kafka-start && scripts/stack.sh cassandra-start   # Cassandra takes ~30 s
+scripts/stack.sh status                   # NameNode, DataNode, Kafka, CassandraDaemon
+python -m uvicorn app.server:app --port 8000   # open http://localhost:8000, then stop it
+```
+
+- Take screenshots of every step below as a fallback (`docs/img/`), in case a service will
+  not start in the room. Saying "here is the run from last night" is fine; freezing is not.
+- Close the browser tabs you do not need; the JVMs want the memory.
+- Pre-create the Kafka topic with two days already replayed (step 5), so the live part only
+  shows the stream job.
+
+---
+
+## 1. The problem (1 min, slides or README)
+
+- GDELT codes world news into events (who did what to whom, where, when): 58 columns, one
+  file per day. Our slice: 182 daily files, 1 Jan to 30 Jun 2024, **23.4 million rows,
+  9.2 GB of text** (1.5 GB zipped).
+- Raw counts mislead: the US and Israel dominate because they are covered most. So every figure
+  is **a share of a place's own events, compared with that place's own usual level**.
+- Show the data-flow diagram in `README.md` ("Data flow").
+
+## 2. HDFS: the data lake (1 min, live)
+
+```bash
+hdfs dfs -ls /gdelt/raw | head -5
+hdfs dfs -du -s -h /gdelt/raw              # ~1.5 GB of gzip
+hdfs fsck /gdelt/raw -files -blocks | tail -12   # one block per daily file; replication 1 on one node
+```
+
+Say: zip is not splittable and Hadoop cannot read it, so the zips are re-compressed to gzip
+(`scripts/stage.py`); one day fits in one 128 MB block, so one day = one map task.
+Honest line: single node, so replication factor 1; multi-node is phase 4 of the plan.
+
+## 3. MapReduce: counting with Hadoop Streaming (2 min, live on one month)
+
+```bash
+scripts/run_mapreduce.sh '/gdelt/raw/202404*.gz' /gdelt/mr/demo_april    # one month: well under a minute
+hdfs dfs -cat /gdelt/mr/demo_april/part-* | grep '^IN|' | head
+```
+
+Point at the counters it prints: map input records, map output, **combine output much
+smaller than combine input** (the reducer doubles as the combiner, so the shuffle carries
+thousands of keys, not millions of records).
+
+Then the research-backed part (from `collab/RESEARCH.md`):
+
+```bash
+NEAR=1 scripts/run_mapreduce_dedupe.sh '/gdelt/raw/202404*.gz' /gdelt/mr/nd_stage1 /gdelt/mr/demo_distinct
+```
+
+Say: GDELT codes the same real-world event once per article. A two-stage MapReduce job keys
+stage 1 by (day, actors, event type, place) and keeps one record per key; stage 2 counts.
+Result: **see `reports/near_duplicates.md` for the share of records that are near-duplicates**
+(published research measured about 20% on a US sample).
+
+## 4. Spark + Hive: the main pipeline, and proof the engines agree (2 min, show, do not rerun)
+
+The full Spark job takes ~11 minutes, so show its output rather than running it:
+
+```bash
+cat data/processed/quality.json            # the cleaning funnel, one pass
+cat data/processed/engine_check.json       # MapReduce vs Spark: 5,858 keys, 0 differ
+```
+
+Say the three facts:
+1. Funnel: 23,395,578 rows → 22,399,030 kept (no place, bad date, or reported > 7 days late).
+2. **MapReduce and Spark agree on all 5,858 keys; pandas agrees on all 40,419 place-days.**
+3. Same count on one machine: MapReduce 94 s, Spark 88 s, pandas 91 s. On one laptop there is
+   nothing to distribute; the scaling experiment (plan phase 3) is where Spark should pull away.
+
+Hive (live, a few seconds per query):
+
+```bash
+python scripts/hive_tables.py              # registers external tables over Parquet, runs findings
+```
+Show one table from `reports/findings.md` (highest protest share).
+
+## 5. Kafka → Spark Structured Streaming → Cassandra (2 min, live)
+
+```bash
+# done the day before: python scripts/kafka_replay.py --days 20240401 20240402
+kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic gdelt.events
+python scripts/run_stream.py               # reads the topic, upserts running counts into Cassandra
+cqlsh -e "SELECT date, total_events, protest FROM gdelt.country_day_stream WHERE country='KE' LIMIT 5;"
+```
+
+Say: the streamed counts for complete days **match the batch table exactly**
+(`data/processed/stream_check.json`), and the stream now drops repeated event IDs, so sending
+the same file twice does not double count (tested in `tests/test_spark.py`).
+
+If the network allows, the real live feed (GDELT 2.0, a new file every 15 minutes):
+
+```bash
+python scripts/gdelt_live.py --once        # pulls the newest 15-minute file into Kafka
+python scripts/run_stream.py --live        # keeps running; one micro-batch a minute
+```
+
+Cassandra design in one sentence: partition key = place, clustering key = date, because the
+interface asks "every day of one place"; measured read latency median 2.2 ms, p95 3.7 ms.
+
+## 6. The interface (3 min, the payoff)
+
+`python -m uvicorn app.server:app --port 8000` → http://localhost:8000
+
+1. The headline is generated from the data: the single largest departure.
+2. Conflict view: grid of the 30 busiest places by week; grey = normal, red = more than usual.
+3. Switch to **Protest** → click **Kenya**: the finance-bill protests in June stand out; click
+   the red week → the actual news articles behind it.
+4. Point at **Coverage for its size**: Kenya gets 2.5× the coverage per person of the typical
+   Sub-Saharan African country; DR Congo gets 0.08× (`reports/attention.md`).
+5. Scroll to the bottom: the limits, in plain sentences.
+
+## 7. Model and honesty (1 min)
+
+`reports/m1_model.md`: a gradient-boosted model vs three simple baselines, rolling origin.
+On 6 months it **does not reliably beat "the place's own usual level"**. Say it as a result:
+weekly shares are mostly persistence plus noise at this grain; the 2-year rerun decides it.
+
+## 8. Close (30 s)
+
+What we would do next = `collab/PLAN.md` phases 2 to 5: real-time feed with alerts,
+scaling experiment, a 3-node cluster with a node failure demo, an early-warning classifier
+validated against ACLED.
+
+---
+
+## Likely examiner questions
+
+| Question | Short answer |
+| --- | --- |
+| Why both MapReduce and Spark? | Same count two ways is the correctness check (0 of 5,858 keys differ); MapReduce shows the shuffle explicitly; Spark does the multi-table pipeline in one job with far less code. |
+| Why is Spark not faster? | One machine, one 9 GB scan: all three engines are bound by gunzip + parsing. Spark's advantage is multi-stage work and more machines; the scaling experiment is planned to measure it. |
+| Why Cassandra, not just Parquet? | The serving query is "all days of one place": one partition read, 2 ms, and it takes the streaming upserts. Parquet is the analytical store; Cassandra the serving store. |
+| What does Kafka add over reading files? | Decouples producers from consumers; replay from any offset; the same stream job runs on a replay or on the live 15-minute GDELT 2.0 feed. |
+| Is GDELT ground truth? | No: it is news-reported, machine-coded events. About 55% field accuracy and ~20% redundancy have been measured (Hong et al. 2025); we report shares against a place's own normal, collapse near-duplicates, and state the limits on the page. |
+| How do you know the numbers are right? | Three engines agree; 30+ automated tests; every gold table reconciles with the funnel; stream matches batch on complete days. |
+| What if a node dies? | Not demonstrated yet (single node). Phase 4 runs 3 nodes with HDFS replication 3 and Cassandra RF 3, and kills one. |
