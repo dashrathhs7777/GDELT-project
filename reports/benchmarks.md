@@ -1,43 +1,45 @@
 # Benchmarks (measured)
 
-Machine: 4 cores, 7 GB RAM, laptop running a desktop session at the same time. Single node: HDFS with one DataNode, Spark `local[4]`, MapReduce LocalJobRunner. These are wall-clock times of single runs, not averages.
+Machine: 4 cores, 7 GB RAM, laptop running a desktop session at the same time. Single node: HDFS with one DataNode, Spark `local[2]`, MapReduce LocalJobRunner. These are wall-clock times of single runs, not averages.
 
 ## Input and cleaning funnel
 
 | Step | Rows |
 | --- | ---: |
-| Daily files read | 182 |
-| Raw rows | 23,395,578 |
-| After removing duplicate event IDs | 23,395,578 |
-| With a place and a valid date | 22,764,866 |
-| Reported within 7 days (kept) | 22,399,030 |
+| Daily files read | 713 |
+| Raw rows | 86,241,542 |
+| After removing duplicate event IDs | 86,241,542 |
+| With a place and a valid date | 83,887,870 |
+| Reported within 7 days (kept) | 82,734,220 |
 
-Span of file dates: 2024-01-01 to 2024-06-30. Gold tables: `country_day` 40,419 rows, `country_month` 1,496 rows, `dyad_month` 77,616 rows, `root_month` 26,044 rows, `top_events` 114,609 rows.
+Span of file dates: 2024-01-01 to 2025-12-31. Gold tables: `country_day` 158,144 rows, `country_month` 5,977 rows, `dyad_month` 300,906 rows, `root_month` 103,561 rows, `top_events` 446,504 rows.
 
 ## Runtimes
 
 | Engine | Task | Seconds |
 | --- | --- | ---: |
-| Spark | Count the cleaning funnel (one pass, shuffle on event ID) | 101.5 |
-| Spark | Clean, deduplicate, write event table to HDFS | 477.6 |
-| Spark | Build five aggregate tables from the event table | 96.2 |
-| MapReduce | Count by place, month and kind (Hadoop Streaming, HDFS input) | 94.2 |
-| Spark | The same count as MapReduce, from the raw files | 87.5 |
-| pandas | Place-day counts, one core, file by file | 90.5 |
-| Python | Re-compress 182 zips as gzip (4 processes) | 47.1 |
-| HDFS | Copy 182 staged files into HDFS | 70.8 |
+| Spark | Count the cleaning funnel (one pass, shuffle on event ID) | 337.5 |
+| Spark | Clean, deduplicate, write event table to HDFS | 2553.4 |
+| Spark | Build five aggregate tables from the event table | 795.9 |
+| MapReduce | Count by place, month and kind (Hadoop Streaming, HDFS input) | 287.7 |
+| Spark | The same count as MapReduce, from the raw files | 301.3 |
+| pandas | Place-day counts, one core, file by file | 396.6 |
 
 ### How to read the runtimes
 
-- The three like-for-like rows (MapReduce, Spark "same count", pandas) all take about 90 seconds. On one machine there is nothing to distribute across: all three are limited by gunzipping and parsing 9.2 GB of text, and four cores shared with a desktop do not beat one core reading local files by much once JVM start-up, HDFS and Python-JVM pipes are paid for.
-- That is the honest single-node result. The case for Spark and HDFS here is what pandas cannot do (the full event table does not fit in 7 GB of memory, so pandas has to work file by file and cannot deduplicate across files) and how each behaves as data and machines are added, which this benchmark does not measure. See docs/PROPOSAL.md, section 2.1.
-- Spark's long step (478 s) is the only one that shuffles and writes all 22 million full rows (with URLs) as Parquet.
+- Like-for-like counts over the same files: MapReduce 288 s, Spark 301 s, pandas 397 s. On one machine there is little to distribute across: each is limited by gunzipping and parsing the text, and a few cores shared with a desktop do not beat one core reading local files by much once JVM start-up, HDFS and Python-JVM pipes are paid for.
+- The case for Spark and HDFS here is what pandas cannot do (the full event table does not fit in 7 GB of memory, so pandas has to work file by file and cannot deduplicate across files) and how each behaves as data and machines are added, which a single run does not measure. See docs/PROPOSAL.md, section 2.1.
+- Spark's long step (2553 s) is the only one that shuffles and writes all 82.7 million kept rows (with URLs) as Parquet.
 
 ## Do the engines agree?
 
-MapReduce and Spark were compared on every place, month and kind key: 5,858 keys, 0 differ. MapReduce counted 22,399,030 events, Spark 22,399,030.
+MapReduce and Spark were compared on every place, month and kind key: 22,632 keys, 0 differ. MapReduce counted 82,734,220 events, Spark 82,734,220.
 
-pandas and Spark place-day tables: 40,419 place-day rows compared on 5 count columns, 0 cells differ; pandas total 22,394,798, Spark total 22,394,798.
+pandas and Spark place-day tables: 158,144 place-day rows compared on 5 count columns, 0 cells differ, 0 rows in only one table; pandas total 82,729,988, Spark total 82,729,988.
+
+## Serving and streaming
+
+The Cassandra and Kafka checks below come from their own runs (`cassandra_check.json`, `stream_check.json`). If `country_day` above has more rows than Cassandra loaded, they were measured on an earlier, smaller slice and have not been rerun.
 
 ## Cassandra
 

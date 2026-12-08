@@ -1,0 +1,360 @@
+<title>Civilization Pulse Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column of ~68ch on the project's own "ink on grey paper" system; colour appears only on the deviation scale (blue = less than usual, grey = usual, red = more than usual). */
+:root{
+  --paper:#f2f4f3; --sheet:#ffffff; --ink:#15202b; --ink-2:#45525f; --ink-3:#5c6874; --rule:#d5dbdf;
+  --less-3:#2c5e8f; --less-1:#9db8d3; --usual:#c3cacf; --more-1:#e3a593; --more-2:#cf6a4f; --more-3:#a8321c;
+  --code-bg:#e7ebea;
+  --f-display:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#11171c; --sheet:#182027; --ink:#e7ecef; --ink-2:#aab5be; --ink-3:#7f8b95; --rule:#2c3740;
+  --less-3:#8fb6dc; --less-1:#41607d; --usual:#46515a; --more-1:#7a4536; --more-2:#c86b51; --more-3:#f09a7f;
+  --code-bg:#1f2932; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#11171c; --sheet:#182027; --ink:#e7ecef; --ink-2:#aab5be; --ink-3:#7f8b95; --rule:#2c3740;
+  --less-3:#8fb6dc; --less-1:#41607d; --usual:#46515a; --more-1:#7a4536; --more-2:#c86b51; --more-3:#f09a7f;
+  --code-bg:#1f2932; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.6;font-variation-settings:"wdth" 100;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+.wrap{max-width:72ch;margin:0 auto;padding-block:56px 96px}
+header{display:grid;gap:14px;padding-bottom:28px;border-bottom:1px solid var(--rule)}
+.kicker{font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);font-variation-settings:"wdth" 80;font-weight:600}
+h1{font-family:var(--f-display);font-size:clamp(34px,6vw,54px);line-height:1.02;margin:0;font-weight:850;font-variation-settings:"wdth" 118;text-wrap:balance;letter-spacing:-.01em}
+.lede{font-size:20px;line-height:1.5;color:var(--ink);margin:0;text-wrap:pretty}
+.meta{font-size:14px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:6px 18px}
+nav.toc{padding-block:22px;border-bottom:1px solid var(--rule)}
+nav.toc ol{margin:0;padding-left:1.4em;columns:2;column-gap:32px;font-size:15px}
+nav.toc a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule)}
+nav.toc a:hover{border-color:var(--ink)}
+section{padding-top:44px}
+h2{font-family:var(--f-display);font-size:28px;line-height:1.15;margin:0 0 14px;font-weight:780;font-variation-settings:"wdth" 110;text-wrap:balance}
+h2 .n{color:var(--ink-3);font-weight:500;margin-right:.35em;font-variant-numeric:tabular-nums}
+h3{font-size:18.5px;margin:28px 0 8px;font-weight:700;font-variation-settings:"wdth" 100}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px;padding-left:1.25em}
+li{margin-bottom:6px}
+strong{font-weight:700}
+code{font-family:var(--f-mono);font-size:.86em;background:var(--code-bg);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+pre{font-family:var(--f-mono);font-size:13.5px;line-height:1.55;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;margin:0 0 16px}
+pre code{background:none;padding:0}
+.tbl{overflow-x:auto;margin:6px 0 18px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);font-weight:600;font-variation-settings:"wdth" 85}
+td.r,th.r{text-align:right}
+.principles{display:grid;gap:0;margin:8px 0 10px;counter-reset:p}
+.principle{display:grid;grid-template-columns:2.2em 1fr;gap:4px 10px;padding:14px 0;border-top:1px solid var(--rule)}
+.principle:last-child{border-bottom:1px solid var(--rule)}
+.principle .pn{font-weight:800;font-variation-settings:"wdth" 115;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.principle h4{margin:0;font-size:17px;font-weight:750}
+.principle p{grid-column:2;margin:0;color:var(--ink-2);font-size:15.5px}
+.goal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:10px 0 16px}
+.goal div{border-top:3px solid var(--ink);padding-top:10px;min-width:0}
+.goal h4{margin:0 0 6px;font-size:16px;font-weight:750}
+.goal p{font-size:15px;color:var(--ink-2);margin:0}
+.flow{list-style:none;padding:0;margin:8px 0 18px;display:grid;gap:0}
+.flow li{display:grid;grid-template-columns:7.5em 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--rule);margin:0}
+.flow li:last-child{border-bottom:1px solid var(--rule)}
+.flow .stage{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--ink-3);font-variation-settings:"wdth" 85;padding-top:3px}
+.flow .what{min-width:0}
+.flow .what b{display:block;font-size:16px}
+.flow .what span{font-size:15px;color:var(--ink-2)}
+.callout{border-left:3px solid var(--more-3);padding:4px 0 4px 16px;margin:18px 0;font-size:16px}
+.callout.neutral{border-color:var(--ink-3)}
+figure{margin:18px 0 22px}
+figcaption{font-size:13.5px;color:var(--ink-2);margin-top:8px}
+.chart{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--ink-2);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+.status{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:10px 0 18px}
+.pill{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;display:inline-block;font-variation-settings:"wdth" 85}
+.pill.done{background:var(--usual);color:var(--ink)}
+.pill.run{background:var(--more-1);color:var(--ink)}
+.pill.open{border:1px solid var(--ink-3);color:var(--ink-2)}
+footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--rule);font-size:13.5px;color:var(--ink-3)}
+a{color:inherit}
+@media (max-width:640px){
+  body{font-size:16px}
+  nav.toc ol{columns:1}
+  .goal{grid-template-columns:1fr}
+  .flow li{grid-template-columns:1fr;gap:2px}
+}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Civilization Pulse</h1>
+  <p class="lede">A system that reads millions of machine-coded news events and finds where, and when, a country's mix of protest, conflict and cooperation departed from that country's own normal.</p>
+  <div class="meta"><span>Big Data Analytics project on the GDELT 1.0 event archive</span><span>Repository: github.com/dashrathhs7777/GDELT-project</span><span>Status as of 3 Dec 2026</span><span>Numbers below are measured unless marked otherwise</span></div>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#question">The question</a></li>
+    <li><a href="#philosophy">Core philosophy</a></li>
+    <li><a href="#goal">The end goal</a></li>
+    <li><a href="#data">The data</a></li>
+    <li><a href="#pipeline">The pipeline, stage by stage</a></li>
+    <li><a href="#transform">One event, all the way through</a></li>
+    <li><a href="#components">Why each tool is there</a></li>
+    <li><a href="#results">What has been found</a></li>
+    <li><a href="#model">The forecasting question</a></li>
+    <li><a href="#where">Where everything lives</a></li>
+    <li><a href="#status">Status and roadmap</a></li>
+    <li><a href="#limits">Limits</a></li>
+  </ol>
+</nav>
+
+<section id="question">
+<h2><span class="n">1</span>The question</h2>
+<p>News is the world's largest continuous record of what people do to each other. GDELT turns that record into data: software reads articles in many languages every day and writes one row per event it detects, saying who did what to whom, where, how strongly it was reported, and in what tone.</p>
+<p>The project asks one question of that data:</p>
+<div class="callout"><strong>Where and when did the mix of reported protest, conflict and cooperation depart from normal for that place?</strong></div>
+<p>The rest of the project follows from that question. It needs a lot of data, because "normal" only exists over many weeks. Cleaning matters, because the raw stream is noisy. The comparison has to be careful, because the biggest risk is confusing <em>more news</em> with <em>more happening</em>.</p>
+</section>
+
+<section id="philosophy">
+<h2><span class="n">2</span>Core philosophy</h2>
+<p>These principles show up in the code, the interface and the reports. Each one came from a mistake or near-mistake recorded in <code>conversations/DECISIONS.md</code>.</p>
+<div class="principles">
+  <div class="principle"><span class="pn">1</span><h4>Reported events are not events.</h4><p>GDELT measures what the news said, coded by software. Every figure is labelled as reported. A spike can mean the world changed, or that journalists arrived. The project's job is to tell those apart where it can and say so where it cannot.</p></div>
+  <div class="principle"><span class="pn">2</span><h4>Compare each place with itself.</h4><p>The US always has more conflict events than Ghana because it has more news. Ranking places by raw counts ranks media markets. So each week is scored against the same place's own median week, using a robust z-score (median and MAD, with a floor for small samples).</p></div>
+  <div class="principle"><span class="pn">3</span><h4>Shares, not counts.</h4><p>Protest is measured as a share of all of a place's reported events that week. If coverage doubles, counts double but shares do not. This is the main guard against the "more news" trap.</p></div>
+  <div class="principle"><span class="pn">4</span><h4>Refuse to read noise.</h4><p>One protest out of one event is "100% protest". Days are too thin, so the unit is the week. A week is only scored with at least 1,000 events, and a place needs 12 such weeks. At a 200-event cutoff the top "anomalies" were Grenada and Luxembourg. At 1,000 they became Kenya's finance-bill protests and the US campus protests.</p></div>
+  <div class="principle"><span class="pn">5</span><h4>Engines must agree before they are compared.</h4><p>MapReduce, Spark and pandas compute the same counts independently and are checked key by key. All cleaning rules live in one place (<code>schema.py</code>, <code>rules_spark.py</code>) so the engines cannot quietly drift apart. A speed comparison of engines that disagree is meaningless.</p></div>
+  <div class="principle"><span class="pn">6</span><h4>A model must beat simple guesses.</h4><p>Any forecast is tested against "same as last week", "average of the last four weeks" and "the place's own median". If it does not beat all three, the project reports it as not useful. Evaluation is by time only (rolling origin) so the future never leaks into training.</p></div>
+  <div class="principle"><span class="pn">7</span><h4>Every number has a source.</h4><p>Downloads are logged with size, URL and time. Reports name the script and run that produced each figure. Estimates are marked as estimates. Limits are written in plain sentences, and the interface puts them at the end of the page so the reader leaves with them.</p></div>
+  <div class="principle"><span class="pn">8</span><h4>Only what is unusual gets colour.</h4><p>In the interface, ordinary weeks are grey and only departures are coloured, blue for less than usual and red for more. The page does the searching, so the eye lands on what changed. This report uses the same scale.</p></div>
+</div>
+</section>
+
+<section id="goal">
+<h2><span class="n">3</span>The end goal</h2>
+<p>The project has three goals, each with its own way to judge success.</p>
+<div class="goal">
+  <div><h4>A course deliverable</h4><p>A real Big Data Analytics project: a large real dataset, processed by several distributed tools, with measured runtimes, verified correctness and an honest written report and demo.</p></div>
+  <div><h4>A working instrument</h4><p>An interface that answers "what was unusual, where, and what were the sources?" for any place and week, plus a live feed and alerts so it keeps working on new data.</p></div>
+  <div><h4>A research answer</h4><p>Whether weekly shifts in protest, conflict and cooperation can be forecast from their own history and context. "No, not at this grain" is an acceptable answer if it is measured properly.</p></div>
+</div>
+<p>The longer-term product ideas, in the order the proposal recommends:</p>
+<ol>
+  <li><strong>Weekly briefing (A1).</strong> Every Monday, the ten most unusual weeks with sources and a short explanation.</li>
+  <li><strong>Relations tracker (A3).</strong> Pick two countries and see how they have treated each other over time (Goldstein score), with turning points marked.</li>
+  <li><strong>Watchlist and alerts (A2).</strong> Get a message when a chosen place departs from its usual level, fed by GDELT's live 15-minute stream.</li>
+  <li><strong>Attention atlas (A5).</strong> Which crises the world's press covers and which it ignores, relative to population. A first cut is built.</li>
+</ol>
+</section>
+
+<section id="data">
+<h2><span class="n">4</span>The data</h2>
+<p>GDELT publishes three datasets: <strong>Events</strong> (one row per coded event), <strong>Mentions</strong> (one row per article mentioning an event) and the <strong>GKG</strong> (one row per article, with themes, people and organisations). This project uses <strong>Events only</strong>: the GDELT 1.0 daily <code>export</code> files for history, and GDELT 2.0's 15-minute export files for the live feed. Article counts and tone come from fields inside each event row.</p>
+<div class="tbl"><table>
+<thead><tr><th>Slice</th><th class="r">Daily files</th><th class="r">Zipped</th><th class="r">Text</th><th class="r">Rows</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>1 Jan – 30 Jun 2024</td><td class="r">182</td><td class="r">1.5 GB</td><td class="r">9.2 GB</td><td class="r">23,395,578</td><td>Measured, fully processed</td></tr>
+<tr><td>1 Jan 2024 – 31 Dec 2025</td><td class="r">713</td><td class="r">5.2 GB</td><td class="r">33.8 GB</td><td class="r">86,241,542</td><td>Measured, fully processed (current)</td></tr>
+</tbody></table></div>
+<p>18 days, from 14 June to 1 July 2025, do not exist at the source. That was a GDELT outage. They are reported as a gap and not filled from GDELT 2.0, because mixing two coding pipelines inside one series would create a fake break.</p>
+<p>Each raw row has about 58 tab-separated columns. The pipeline keeps 17: event ID, event date, date added, the two actors and their country codes, CAMEO event code and root code, Goldstein score (−10 hostile to +10 cooperative), mentions, articles, average tone, place code and source URL.</p>
+<p>Context data comes from outside GDELT: World Bank population and GDP, an ISO/FIPS code crosswalk and land borders. It is joined by code, not by name, and always uses the previous year's value so features only look backwards.</p>
+</section>
+
+<section id="pipeline">
+<h2><span class="n">5</span>The pipeline, stage by stage</h2>
+<p>Data flows in one direction. Each stage writes its output to disk, so any later stage can be rerun alone.</p>
+<ol class="flow">
+  <li><span class="stage">Download</span><span class="what"><b>Raw zips into <code>data/raw</code></b><span><code>pilot_download.py</code> fetches daily files in parallel, verifies each one and logs it in <code>manifest.csv</code>. It is resumable, and a 404 from GDELT counts as a gap rather than a failure.</span></span></li>
+  <li><span class="stage">Stage</span><span class="what"><b>Zip to gzip into <code>data/staged</code></b><span>Hadoop and Spark cannot read <code>.zip</code> but read <code>.gz</code> natively, and one day fits in one HDFS block.</span></span></li>
+  <li><span class="stage">Store</span><span class="what"><b>Copy into HDFS <code>/gdelt/raw</code></b><span>The distributed file system the batch engines read from.</span></span></li>
+  <li><span class="stage">Clean</span><span class="what"><b>Spark builds the silver table</b><span>Deduplicate by event ID, parse dates and numbers, drop rows with no place or date, drop events reported more than 7 days late, label each event protest, conflict, cooperation or other. Written as Parquet to <code>/gdelt/silver/events</code>, partitioned by month. A quality funnel records how many rows survive each step.</span></span></li>
+  <li><span class="stage">Aggregate</span><span class="what"><b>Spark builds five gold tables</b><span><code>country_day</code>, <code>country_month</code>, <code>dyad_month</code> (actor pairs), <code>root_month</code> (event types) and <code>top_events</code> (the three most-covered articles per place per day). Sums are stored, not averages, so they add up exactly to any coarser grain.</span></span></li>
+  <li><span class="stage">Cross-check</span><span class="what"><b>MapReduce and pandas recompute the counts</b><span>Hadoop Streaming (Python mapper and reducer) and a file-by-file pandas job produce the same counts. <code>verify_engines.py</code> compares them key by key with Spark.</span></span></li>
+  <li><span class="stage">Query</span><span class="what"><b>Hive tables over the Parquet</b><span>SQL findings such as event mix by month, the most hostile country pairs and the highest protest shares.</span></span></li>
+  <li><span class="stage">Score</span><span class="what"><b>Weekly deviation scores</b><span><code>build_analytics.py</code> rolls days into weeks, computes each kind's share, and scores it against the place's own median. It also builds the attention atlas.</span></span></li>
+  <li><span class="stage">Forecast</span><span class="what"><b>M1 model against baselines</b><span><code>train_m1.py</code> trains LightGBM with rolling-origin evaluation and reports whether it beats all three baselines.</span></span></li>
+  <li><span class="stage">Stream</span><span class="what"><b>Kafka to Spark Streaming to Cassandra</b><span>Old days are replayed as a message stream, or the live GDELT 2.0 feed is polled. Spark Structured Streaming keeps running place-day totals in Cassandra.</span></span></li>
+  <li><span class="stage">Serve</span><span class="what"><b>The interface at <code>localhost:8000</code></b><span>A FastAPI server reads the gold Parquet through DuckDB and serves one hand-built page.</span></span></li>
+</ol>
+</section>
+
+<section id="transform">
+<h2><span class="n">6</span>One event, all the way through</h2>
+<p>A real row from <code>20250310.export.CSV.gz</code>, one of 130,966 rows that day:</p>
+<pre><code>ID 1231114226   date 2025-03-10   place KE (Kenya)
+Actor1 PRESIDENT   Actor2 KENYA (KEN)
+EventCode 141 "demonstrate"   RootCode 14 = PROTEST
+Goldstein -6.5   Mentions 1   Articles 1   Tone -3.86
+Source standardmedia.co.ke/…/youth-protest-at-jesus-winner…</code></pre>
+<ol>
+  <li><strong>Clean:</strong> the ID has not been seen before, so the row is kept. The date parses, the place is present, and it was reported on time. Root code 14 makes it a <strong>protest</strong>.</li>
+  <li><strong>Aggregate:</strong> it adds 1 to <code>protest</code> and 1 to <code>total_events</code> for Kenya on 10 March 2025, and its Goldstein and tone are added to that day's sums.</li>
+  <li><strong>Score:</strong> Kenya's days are summed into a week. The protest share for the week is compared with Kenya's usual share.</li>
+  <li><strong>Show:</strong> if the week is unusual it is coloured in the interface, and clicking it lists this article among the sources.</li>
+</ol>
+<p>The chart shows what that scoring produced on the 6-month slice. Kenya's weekly protest share is usually under 1%. In the last two weeks of June 2024, during the Finance Bill protests, it jumped to 5.7% and then 8.1%, scoring 17 and 26 deviations above normal. The system found this from the data alone.</p>
+<figure>
+  <svg class="chart" id="kechart" viewBox="0 0 680 270" role="img" aria-label="Kenya weekly protest share, January to June 2024. Under about 1.7% every week until mid-June, then 5.7% and 8.1%."></svg>
+  <div class="legend"><span><i style="background:var(--usual)"></i>usual (within 3 deviations)</span><span><i style="background:var(--more-3)"></i>far more than usual (z above 3)</span><span><i style="background:var(--ink-3);height:2px;vertical-align:3px"></i>Kenya's usual share, 0.86%</span></div>
+  <figcaption>Kenya, protest share of all reported events per week, Jan–Jun 2024. Source: <code>data/processed/country_week.parquet</code> (6-month run).</figcaption>
+</figure>
+</section>
+
+<section id="components">
+<h2><span class="n">7</span>Why each tool is there</h2>
+<p>A Big Data course asks for several tools. The project gives each tool one job it is suited for, rather than using them all for the same thing.</p>
+<div class="tbl"><table>
+<thead><tr><th>Tool</th><th>Job in this project</th><th>What it demonstrates</th></tr></thead>
+<tbody>
+<tr><td>HDFS</td><td>Holds raw files and the silver and gold tables</td><td>Block storage that engines read in parallel</td></tr>
+<tr><td>MapReduce</td><td>Counts by place, month and kind, with a two-stage dedupe variant and a near-duplicate mode</td><td>The original batch model, and a correctness cross-check of Spark</td></tr>
+<tr><td>Spark</td><td>The main cleaning and aggregation job, and the streaming job</td><td>Fast batch processing, lazy plans, partitioned Parquet</td></tr>
+<tr><td>Hive</td><td>SQL tables over the Parquet output</td><td>Querying big tables with SQL, partition pruning</td></tr>
+<tr><td>Kafka</td><td>Replays days as messages, or carries the live 15-minute feed</td><td>Streaming ingestion</td></tr>
+<tr><td>Cassandra</td><td>Stores place-day counts keyed by country and date</td><td>Low-latency reads: about 2 ms for one country's full history</td></tr>
+<tr><td>pandas</td><td>Independent recount, file by file</td><td>A trusted check, and the limit of one machine: it cannot dedupe across files</td></tr>
+<tr><td>DuckDB + FastAPI</td><td>The interface's read API</td><td>Serving small gold tables quickly</td></tr>
+<tr><td>LightGBM</td><td>The M1 forecasting model</td><td>A modest model tested fairly against baselines</td></tr>
+</tbody></table></div>
+<p>Everything runs on one laptop (4 cores, 7 GB RAM) from tarballs under <code>~/.local/share/gdelt-pulse</code>, with no Docker and no root, through <code>scripts/stack.sh</code>.</p>
+</section>
+
+<section id="results">
+<h2><span class="n">8</span>What has been found</h2>
+<p>All figures here come from the 2-year slice (Jan 2024 – Dec 2025, 86.2 million raw rows, 82.7 million kept), run on 3 Dec 2026. The Kenya chart above is from the earlier 6-month run.</p>
+
+<h3>The engines agree exactly</h3>
+<p>MapReduce and Spark matched on all 22,632 place-month-kind keys (82,734,220 events each). pandas and Spark matched on all 158,144 place-days, with 0 cells different and no row missing from either side.</p>
+
+<h3>On one machine, the tools run at about the same speed</h3>
+<div class="tbl"><table>
+<thead><tr><th>Engine</th><th>Same count over 713 days</th><th class="r">Seconds</th></tr></thead>
+<tbody>
+<tr><td>MapReduce (Hadoop Streaming)</td><td>by place, month, kind</td><td class="r">287.7</td></tr>
+<tr><td>Spark <code>local[2]</code></td><td>same count from raw files</td><td class="r">301.3</td></tr>
+<tr><td>pandas, one core</td><td>place-day counts</td><td class="r">396.6</td></tr>
+</tbody></table></div>
+<p>All three are limited by decompressing and parsing 33.8 GB of text on one laptop, so none is dramatically faster. At 4× the data, pandas has started to fall behind. Spark ran on 2 cores here to stay inside memory, against 4 cores on the 6-month run, so the times are not a clean scaling series. The full Spark pipeline (dedupe, clean, write and aggregate 82.7M rows) took 61 minutes, 43 of them writing the event table. The proper scaling experiment is still to do.</p>
+
+<h3>What the data shows</h3>
+<ul>
+  <li><strong>World mix is stable:</strong> each month, about 14–15% of events are conflict, about 1% protest and about 49% cooperation.</li>
+  <li><strong>Most hostile pairs</strong> by average Goldstein score: Israel → Yemen (−5.31), Yemen → Israel (−4.37), USA → Yemen (−3.98), Israel → Lebanon (−3.44).</li>
+  <li><strong>Strongest unusual protest weeks:</strong> Nigeria (week of 29 Jul 2024, the #EndBadGovernance protests), Indonesia (25 Aug 2025), Turkey (24 Mar 2025).</li>
+  <li><strong>Strongest unusual conflict weeks:</strong> Malta (12 Aug 2024), Sweden (3 Feb 2025), Denmark and Austria (early Aug 2024), Australia (15 Dec 2025). Clicking a week in the interface lists the articles behind it, so each can be checked.</li>
+  <li><strong>Near-duplicates:</strong> 13.0% of records are the same event coded again from another article (82.7M records, 72.0M distinct events). It is 21–24% for heavily covered crises (Ukraine, North Korea, Iran, Russia) and about 5% for Ghana, Malta and Trinidad and Tobago. Weekly shares barely change when duplicates are collapsed (correlation 0.99+), so the findings do not depend on them.</li>
+  <li><strong>Attention atlas:</strong> per-person coverage falls as population grows (ρ = −0.43) and rises with GDP (ρ = 0.54). Relative to its region, Israel is covered 49× the median, while Papua New Guinea, DR Congo and Indonesia get under a seventh of it.</li>
+</ul>
+</section>
+
+<section id="model">
+<h2><span class="n">9</span>The forecasting question</h2>
+<p>Can next week's shares be predicted? M1 (gradient-boosted trees with lags, rolling means, population, GDP and neighbours) was compared with three simple guesses. On 2 years (103 usable weeks), it was tested week by week over the last 25 weeks: 101 places and 1,774 test rows per measure. Lower error is better (percentage points).</p>
+<div class="tbl"><table>
+<thead><tr><th>Method</th><th class="r">Protest</th><th class="r">Conflict</th><th class="r">Cooperation</th></tr></thead>
+<tbody>
+<tr><td>Same as last week</td><td class="r">0.39</td><td class="r">2.39</td><td class="r">4.11</td></tr>
+<tr><td>Mean of last 4 weeks</td><td class="r">0.36</td><td class="r">2.36</td><td class="r">3.98</td></tr>
+<tr><td>Place's own median</td><td class="r">0.36</td><td class="r">2.46</td><td class="r">4.04</td></tr>
+<tr><td>Ridge regression</td><td class="r">0.37</td><td class="r">2.14</td><td class="r"><strong>3.56</strong></td></tr>
+<tr><td>M1: gradient-boosted trees</td><td class="r"><strong>0.33</strong></td><td class="r"><strong>2.13</strong></td><td class="r">3.60</td></tr>
+</tbody></table></div>
+<div class="callout"><strong>M1 beats all three baselines on every measure, and the sign test says the gain is real</strong> (protest p = 0.0002, conflict and cooperation p &lt; 0.0001).</div>
+<p>On 6 months it did not, so the extra history made the difference. The gain is modest, 0.03 to 0.38 percentage points, and most of it comes from last week's value and recent averages, combined better than any single baseline. Ridge regression is nearly as good and slightly better for cooperation. So weekly event shares are partly forecastable from their own recent history, but nothing here predicts sudden spikes like Nigeria's or Kenya's. The early-warning classifier ("is next week unusual?") is the next test.</p>
+</section>
+
+<section id="where">
+<h2><span class="n">10</span>Where everything lives</h2>
+<p>The project spans two drives on one laptop.</p>
+<h3>Windows drive: code and data</h3>
+<p><code>C:\dev\GDELT project</code>, seen from Ubuntu as <code>/run/media/dashrath-hs/Windows/dev/GDELT project</code> once mounted.</p>
+<div class="tbl"><table>
+<thead><tr><th>Path</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td><code>data/raw</code></td><td>713 original zips, 5.2 GB, plus the download log</td></tr>
+<tr><td><code>data/staged</code></td><td>The same days as gzip, 5.4 GB</td></tr>
+<tr><td><code>data/processed</code></td><td>Gold tables and run results the interface reads (12 MB)</td></tr>
+<tr><td><code>data/external</code></td><td>Population, GDP, codes, borders</td></tr>
+<tr><td><code>src/gdelt_pulse/</code></td><td>All logic: ingest, pipeline, mapreduce, analytics, models, serving, reference</td></tr>
+<tr><td><code>scripts/</code></td><td>Commands you run, including <code>stack.sh</code></td></tr>
+<tr><td><code>app/</code></td><td>The interface</td></tr>
+<tr><td><code>reports/</code>, <code>docs/</code></td><td>Measured results, proposal, design notes, course report chapters</td></tr>
+<tr><td><code>collab/</code></td><td>Status, plan, inbox, demo script, research notes, session logs</td></tr>
+<tr><td><code>conversations/DECISIONS.md</code></td><td>Every design decision and its reason</td></tr>
+</tbody></table></div>
+<h3>Ubuntu: the engines</h3>
+<p><code>~/.local/share/gdelt-pulse</code>. It is kept outside the project because Hadoop's scripts break on the space in "GDELT project".</p>
+<div class="tbl"><table>
+<thead><tr><th>Path</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td><code>jdk-17…</code>, <code>hadoop-3.4.2</code>, <code>kafka_2.13-4.3.2</code>, <code>apache-cassandra-5.0.9</code></td><td>The installed tools</td></tr>
+<tr><td><code>venv</code></td><td>Python with PySpark, pandas, DuckDB, LightGBM</td></tr>
+<tr><td><code>hdfs-data</code></td><td>HDFS storage: the 713 raw files plus silver and gold tables (14 GB)</td></tr>
+<tr><td><code>spark-tmp</code></td><td>Spark's scratch space during a run, emptied when it finishes</td></tr>
+<tr><td><code>kafka-data</code>, <code>checkpoints</code>, <code>metastore</code>, <code>logs</code></td><td>Stream messages, streaming state, Hive's catalogue, logs</td></tr>
+</tbody></table></div>
+<p>The data exists three times (zips, gzip, HDFS), each about 5 GB. The zips are the original, the gzip copy is what the engines and local tools read, and HDFS is the distributed store.</p>
+</section>
+
+<section id="status">
+<h2><span class="n">11</span>Status and roadmap</h2>
+<div class="status">
+  <div><span class="pill done">Done</span><p>Full 2-year run: Spark, MapReduce, pandas and Hive agree; weekly scores, near-duplicates, attention atlas, M1 and benchmarks regenerated; interface on the new data. Code on GitHub, with two collaborators invited.</p></div>
+  <div><span class="pill run">Not rerun</span><p>Cassandra load and Kafka streaming checks are still from the 6-month run.</p></div>
+  <div><span class="pill open">Open</span><p>Scaling experiment, multi-node run, final scope decisions, regenerated PDF guide.</p></div>
+</div>
+<div class="tbl"><table>
+<thead><tr><th>Phase</th><th>What</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>1. More data</td><td>2-year download, rerun everything on 104 weeks</td><td>Done 3 Dec 2026</td></tr>
+<tr><td>2. Real stream</td><td>Run the live feed for a day; alerts when a place crosses z &gt; 3; watchlist API</td><td>Feed built and tested offline</td></tr>
+<tr><td>3. Scaling</td><td>Same count on 1–24 months × 1, 2, 4 cores for MapReduce, Spark, pandas</td><td>Not started</td></tr>
+<tr><td>4. Real cluster</td><td>3 nodes, HDFS replication 3, YARN, kill a node mid-job</td><td>Needs a machine or cloud credits</td></tr>
+<tr><td>5. Better analytics</td><td>Distinct-events toggle, early-warning classifier, M2 uncertainty bands, relations tracker, ACLED check</td><td>Waiting on 2-year results</td></tr>
+<tr><td>6. Hand-in</td><td>Final report, slides, demo video, timed dry run</td><td>Not started</td></tr>
+</tbody></table></div>
+<p>Open decisions: final date span (proposed 2 years), which tools the rubric requires and whether a multi-node run is expected, the deadline, and the team.</p>
+</section>
+
+<section id="limits">
+<h2><span class="n">12</span>Limits</h2>
+<ul>
+  <li><strong>Coverage is not reality.</strong> Shares reduce but do not remove the effect of media attention. English-language and online sources dominate.</li>
+  <li><strong>Machine coding makes mistakes.</strong> Actors, event types and places are sometimes wrong. Capitals collect events that happened elsewhere.</li>
+  <li><strong>The categories are a choice.</strong> Protest is CAMEO root 14, conflict roots 15–20, cooperation roots 03–08. Other groupings would give other numbers.</li>
+  <li><strong>One machine proves nothing about clusters.</strong> No speed-up claim is made until the scaling experiment and a multi-node run exist.</li>
+  <li><strong>Association, not cause.</strong> Nothing in the project identifies why something changed.</li>
+  <li><strong>Small places stay unscored.</strong> Below 1,000 events a week, a place is shown as unscored rather than given a misleading number. M2 is meant to fix this properly.</li>
+</ul>
+</section>
+
+<footer>Compiled from the project's README, docs/PROPOSAL.md, docs/DESIGN.md, conversations/DECISIONS.md, reports/*.md and data/processed on 3 Dec 2026.</footer>
+</div>
+
+<script>
+(function(){
+  const d=[["01-01",1.59,2.6],["01-08",1.69,3.0],["01-15",.91,.2],["01-22",1.09,.8],["01-29",.77,-.4],["02-05",1.08,.8],["02-12",.75,-.4],["02-19",.67,-.7],["02-26",.86,0],["03-04",.8,-.2],["03-11",.7,-.6],["03-18",1.02,.5],["03-25",.95,.3],["04-01",.92,.2],["04-08",1.17,1.1],["04-15",.95,.3],["04-22",.53,-1.2],["04-29",.42,-1.6],["05-06",.74,-.4],["05-13",.87,0],["05-20",.51,-1.3],["05-27",.68,-.6],["06-03",.29,-2.1],["06-10",.39,-1.7],["06-17",5.71,17.4],["06-24",8.08,25.9]];
+  const svg=document.getElementById("kechart"), NS="http://www.w3.org/2000/svg";
+  const L=44,R=14,T=14,B=40,W=680,H=270,pw=W-L-R,ph=H-T-B,max=9;
+  const y=v=>T+ph-(v/max)*ph, step=pw/d.length, bw=step*0.68;
+  const el=(n,a,t)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;svg.appendChild(e);return e;};
+  [0,2,4,6,8].forEach(v=>{el("line",{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:"var(--rule)","stroke-width":1});
+    el("text",{x:L-8,y:y(v)+4,"text-anchor":"end","font-size":12,fill:"var(--ink-3)","font-family":"Archivo, sans-serif"},v+"%");});
+  d.forEach((r,i)=>{const x=L+i*step+(step-bw)/2, z=r[2], c=z>3?"var(--more-3)":z>=3?"var(--more-2)":z< -3?"var(--less-3)":"var(--usual)";
+    el("rect",{x:x,y:y(r[1]),width:bw,height:Math.max(1,y(0)-y(r[1])),fill:c,rx:1.5});
+    if(r[1]>4) el("text",{x:x+bw/2,y:y(r[1])-6,"text-anchor":"middle","font-size":12,"font-weight":700,fill:"var(--ink)","font-family":"Archivo, sans-serif"},r[1].toFixed(1)+"%");
+    if(i%4===0||i===d.length-1){const m=["","Jan","Feb","Mar","Apr","May","Jun"][+r[0].slice(0,2)];
+      el("text",{x:x+bw/2,y:H-B+18,"text-anchor":"middle","font-size":12,fill:"var(--ink-3)","font-family":"Archivo, sans-serif"},m+" "+(+r[0].slice(3)));}});
+  el("line",{x1:L,x2:W-R,y1:y(.86),y2:y(.86),stroke:"var(--ink-3)","stroke-width":1.5,"stroke-dasharray":"4 3"});
+  el("text",{x:L+6,y:y(.86)-6,"font-size":11.5,fill:"var(--ink-2)","font-family":"Archivo, sans-serif"},"usual 0.86%");
+  el("text",{x:L,y:H-6,"font-size":11.5,fill:"var(--ink-3)","font-family":"Archivo, sans-serif"},"Week starting (2024)");
+})();
+</script>

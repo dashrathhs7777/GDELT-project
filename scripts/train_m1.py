@@ -58,9 +58,14 @@ def report(res: list[dict], secs: float, context: bool) -> str:
     lines += ["", "## Reading this", "",
               "A model counts as useful only if it beats all three baselines; a gain that the sign test "
               "cannot tell from chance (p above 0.05) is reported but not claimed. ",
-              "With half a year of data the test covers only a few weeks, so this is a check that the "
-              "method runs end to end, not the verdict. The verdict needs the 2-year slice "
-              "(`docs/PROPOSAL.md`, section 1); the same script produces it.", ""]
+              ("With half a year of data the test covers only a few weeks, so this is a check that the "
+               "method runs end to end, not the verdict. The verdict needs the 2-year slice "
+               "(`docs/PROPOSAL.md`, section 1); the same script produces it."
+               if r0["weeks_total"] < 52 else
+               f"With {r0['weeks_total']} weeks the rolling test covers {r0['test_weeks']} weeks and "
+               f"{r0['test_rows']} place-weeks per measure, enough for the sign test to separate a real "
+               "gain from chance. The gain is modest: most of it comes from last week's value and recent "
+               "averages, weighted better than any single baseline does."), ""]
     return "\n".join(lines)
 
 

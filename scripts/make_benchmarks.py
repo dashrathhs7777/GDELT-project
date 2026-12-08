@@ -18,9 +18,10 @@ def load(name):
 if __name__ == "__main__":
     q, ec, tm = load("quality.json"), load("engine_check.json"), load("timings.json") or {}
     cas, st = load("cassandra_check.json"), load("stream_check.json")
+    engine = q["engine"].split()[-1] if q else "local[*]"
     rows, md = [], ["# Benchmarks (measured)", "",
                     "Machine: 4 cores, 7 GB RAM, laptop running a desktop session at the same time. "
-                    "Single node: HDFS with one DataNode, Spark `local[4]`, MapReduce LocalJobRunner. "
+                    f"Single node: HDFS with one DataNode, Spark `{engine}`, MapReduce LocalJobRunner. "
                     "These are wall-clock times of single runs, not averages.", ""]
     if q:
         md += ["## Input and cleaning funnel", "", "| Step | Rows |", "| --- | ---: |",
@@ -46,17 +47,23 @@ if __name__ == "__main__":
         rows.append({"engine": "HDFS", "task": "Copy 182 staged files into HDFS", "seconds": tm["hdfs_put"]})
     md += ["## Runtimes", "", "| Engine | Task | Seconds |", "| --- | --- | ---: |"]
     md += [f"| {r['engine']} | {r['task']} | {r['seconds']:.1f} |" for r in rows] + [""]
-    md += ["### How to read the runtimes", "",
-           "- The three like-for-like rows (MapReduce, Spark \"same count\", pandas) all take about 90 seconds. "
-           "On one machine there is nothing to distribute across: all three are limited by gunzipping and "
-           "parsing 9.2 GB of text, and four cores shared with a desktop do not beat one core reading local "
-           "files by much once JVM start-up, HDFS and Python-JVM pipes are paid for.",
-           "- That is the honest single-node result. The case for Spark and HDFS here is what pandas cannot do "
-           "(the full event table does not fit in 7 GB of memory, so pandas has to work file by file and "
-           "cannot deduplicate across files) and how each behaves as data and machines are added, which this "
-           "benchmark does not measure. See docs/PROPOSAL.md, section 2.1.",
-           "- Spark's long step (478 s) is the only one that shuffles and writes all 22 million full rows "
-           "(with URLs) as Parquet.", ""]
+    like = {k: tm[k] for k in ("mapreduce", "spark_same_count", "pandas") if k in tm}
+    names = {"mapreduce": "MapReduce", "spark_same_count": "Spark", "pandas": "pandas"}
+    md += ["### How to read the runtimes", ""]
+    if like:
+        md.append("- Like-for-like counts over the same files: "
+                  + ", ".join(f"{names[k]} {v:.0f} s" for k, v in like.items()) + ". "
+                  "On one machine there is little to distribute across: each is limited by gunzipping and "
+                  "parsing the text, and a few cores shared with a desktop do not beat one core reading local "
+                  "files by much once JVM start-up, HDFS and Python-JVM pipes are paid for.")
+    md += ["- The case for Spark and HDFS here is what pandas cannot do (the full event table does not fit "
+           "in 7 GB of memory, so pandas has to work file by file and cannot deduplicate across files) and "
+           "how each behaves as data and machines are added, which a single run does not measure. See "
+           "docs/PROPOSAL.md, section 2.1."]
+    if q:
+        md.append(f"- Spark's long step ({q['seconds']['silver']:.0f} s) is the only one that shuffles and "
+                  f"writes all {q['kept'] / 1e6:.1f} million kept rows (with URLs) as Parquet.")
+    md.append("")
     if ec:
         md += ["## Do the engines agree?", "",
                f"MapReduce and Spark were compared on every place, month and kind key: {ec['keys']:,} keys, "
@@ -66,6 +73,11 @@ if __name__ == "__main__":
                    "Largest differences:", "", "```json", json.dumps(ec["largest_differences"], indent=1), "```", ""]
     if "pandas_vs_spark" in tm:
         md += [f"pandas and Spark place-day tables: {tm['pandas_vs_spark']}", ""]
+    if cas or st:
+        md += ["## Serving and streaming", "",
+               "The Cassandra and Kafka checks below come from their own runs (`cassandra_check.json`, "
+               "`stream_check.json`). If `country_day` above has more rows than Cassandra loaded, they "
+               "were measured on an earlier, smaller slice and have not been rerun.", ""]
     if cas:
         md += ["## Cassandra", "", f"Loaded {cas['rows_loaded']:,} place-day rows in {cas['load_seconds']} s "
                f"({cas['rows_per_second']:,} rows/s, pipelined inserts). Reading every day of one place "
