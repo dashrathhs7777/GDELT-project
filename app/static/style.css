@@ -122,15 +122,15 @@ h3 { font-weight: 640; font-size: 0.95rem; margin-top: 30px; }
 .unusual { margin-top: 12px; border-top: 1px solid var(--rule); }
 .unusual li { border-bottom: 1px solid var(--rule); }
 .unusual button {
-  display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(0, 42%); gap: 12px; align-items: center;
   width: 100%; padding: 11px 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer;
 }
 .unusual button:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .unusual .mark { width: 10px; height: 10px; border-radius: 2px; }
 .unusual b { font-weight: 650; display: block; }
 .unusual .what { color: var(--ink-2); font-size: 0.92rem; }
-.unusual .strip { display: flex; gap: 1px; }
-.unusual .strip i { width: 5px; height: 16px; border-radius: 1px; background: var(--mid); }
+.unusual .strip { display: flex; gap: 1px; justify-content: flex-end; }
+.unusual .strip i { flex: 1 1 0; min-width: 1px; max-width: 5px; height: 16px; border-radius: 1px; background: var(--mid); }
 @media (max-width: 520px) { .unusual .strip { display: none; } }
 
 /* one place */
