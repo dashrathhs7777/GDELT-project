@@ -39,16 +39,30 @@ def mem_available_mb() -> int:
 
 def one(spec: dict) -> dict:
     sys.path.insert(0, str(ROOT / "src"))
-    from gdelt_pulse.pipeline.verify import spark_same_count
     pat = SIZES[spec["months"]]
+    files = sorted((GP_HOME / "staged").glob(f"{pat}*.gz"))
+    size = {"files": len(files), "gzip_bytes": sum(f.stat().st_size for f in files)}
+    if spec.get("engine") == "mapreduce":  # Hadoop Streaming, same count, HDFS input
+        out = "/gdelt/mr/scaling_tmp"
+        p = subprocess.run(["bash", str(ROOT / "scripts" / "run_mapreduce.sh"), f"/gdelt/raw/{pat}*.gz", out],
+                           capture_output=True, text=True)
+        secs = float(p.stdout.split("mapreduce runtime:")[-1].strip().rstrip("s"))
+        keys = int(subprocess.run(f"hdfs dfs -cat {out}/part-* | wc -l", shell=True, capture_output=True,
+                                  text=True).stdout.strip())
+        subprocess.run(["hdfs", "dfs", "-rm", "-r", "-f", "-skipTrash", out], capture_output=True)
+        return {**spec, "keys": keys, "seconds": round(secs, 1), **size}
+    if spec.get("engine") == "pandas":  # one core, file by file, place-day counts
+        from gdelt_pulse.pipeline.local_aggregate import run as pandas_run
+        t = time.time()
+        agg = pandas_run(f"{GP_HOME / 'staged'}/{pat}*.gz", GP_HOME / "work" / "scaling_pandas.parquet")
+        return {**spec, "keys": len(agg), "seconds": round(time.time() - t, 1), **size}
+    from gdelt_pulse.pipeline.verify import spark_same_count
     if spec["storage"] == "hdfs":
         glob = f"hdfs://localhost:9000/gdelt/raw/{pat}*.gz"
     else:
         glob = f"file://{GP_HOME / 'staged'}/{pat}*.gz"
     keys, secs = spark_same_count(glob)
-    files = sorted((GP_HOME / "staged").glob(f"{pat}*.gz"))
-    return {**spec, "keys": keys, "seconds": round(secs, 1), "files": len(files),
-            "gzip_bytes": sum(f.stat().st_size for f in files)}
+    return {**spec, "keys": keys, "seconds": round(secs, 1), **size}
 
 
 def run_isolated(spec: dict) -> dict | None:
@@ -69,14 +83,20 @@ def plan() -> list[dict]:
     runs = [{"series": "size", "months": m, "cores": 2, "storage": "hdfs"} for m in SIZES]
     runs += [{"series": "cores", "months": 6, "cores": c, "storage": "hdfs"} for c in (1, 4)]
     runs += [{"series": "storage", "months": m, "cores": 2, "storage": "local"} for m in SIZES]
+    runs += [{"series": "engine", "engine": "mapreduce", "months": m, "cores": 4, "storage": "hdfs"} for m in SIZES]
+    runs += [{"series": "engine", "engine": "pandas", "months": m, "cores": 1, "storage": "local"} for m in SIZES]
     return runs
+
+
+def key(r: dict) -> tuple:
+    return (r["series"], r.get("engine", "spark"), r["months"], r["cores"], r["storage"])
 
 
 def main() -> None:
     done = json.loads(OUT.read_text()) if OUT.exists() else []
-    have = {(r["series"], r["months"], r["cores"], r["storage"]) for r in done}
+    have = {key(r) for r in done}
     for spec in plan():
-        if (spec["series"], spec["months"], spec["cores"], spec["storage"]) in have:
+        if key(spec) in have:
             continue  # resumable: finished runs are kept
         print(f"run {spec} (free {mem_available_mb()} MB)", flush=True)
         r = run_isolated(spec)
@@ -89,9 +109,9 @@ def main() -> None:
 
 
 def report(runs: list[dict]) -> None:
-    def find(series_cores, months, cores, storage):
+    def find(series_cores, months, cores, storage, engine="spark"):
         for r in runs:
-            if (r["months"], r["cores"], r["storage"]) == (months, cores, storage):
+            if (r.get("engine", "spark"), r["months"], r["cores"], r["storage"]) == (engine, months, cores, storage):
                 return r
         return None
 
@@ -122,6 +142,15 @@ def report(runs: list[dict]) -> None:
         h, f = find("size", m, 2, "hdfs"), find("storage", m, 2, "local")
         if h and f:
             L.append(f"| {m} | {h['seconds']} | {f['seconds']} | {f['seconds'] / h['seconds']:.2f} |")
+    L += ["", "## 4. Engines on the same count (seconds)", "",
+          "| Months | MapReduce (HDFS, 4 map threads) | Spark (HDFS, local[2]) | pandas (local files, 1 core) |",
+          "| ---: | ---: | ---: | ---: |"]
+    for m in SIZES:
+        mr, sp, pd_ = find("engine", m, 4, "hdfs", "mapreduce"), find("size", m, 2, "hdfs"), find("engine", m, 1, "local", "pandas")
+        if mr or pd_:
+            L.append(f"| {m} | {mr['seconds'] if mr else '-'} | {sp['seconds'] if sp else '-'} | {pd_['seconds'] if pd_ else '-'} |")
+    L += ["", "pandas counts place-days (a finer key) and removes duplicate IDs only within a file; MapReduce and "
+          "Spark count place-month-kind keys. All three read and parse every row, which dominates the time.", ""]
     L += ["", "## Reading this", "",
           "- **Size:** runtime grows roughly in proportion to the data once the fixed start-up cost (JVM, "
           "Spark session, HDFS listing: the 1-month run is mostly this) is paid. Linear growth is what a "

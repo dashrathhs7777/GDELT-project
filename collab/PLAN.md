@@ -45,8 +45,8 @@ Why: research shows the 15-minute GDELT 2.0 feed is what Kafka is for in this do
 
 | # | Action | Owner |
 | --- | --- | --- |
-| 3.1 | `scripts/scaling.py`: run the same count on 1, 3, 6, 12, 24 months × 1, 2, 4 cores, for MapReduce, Spark, pandas; 3 repeats each; write `reports/scaling.md` with a runtime chart. **Spark part done 9 Dec** (`scripts/scaling_experiment.py`, single runs); MapReduce/pandas and repeats still open | Claude |
-| 3.2 | Run it overnight on the 2-year slice (**done 9 Dec** for Spark) | You |
+| 3.1 | `scripts/scaling.py`: run the same count on 1, 3, 6, 12, 24 months × 1, 2, 4 cores, for MapReduce, Spark, pandas; 3 repeats each; write `reports/scaling.md` with a runtime chart. **Done 9 Dec** for Spark, MapReduce and pandas (`scripts/scaling_experiment.py`, single runs; repeats still open) | Claude |
+| 3.2 | Run it overnight on the 2-year slice (**done 9 Dec**) | You |
 | 3.3 | Interpret: where Spark overtakes, where pandas runs out of memory (it cannot dedupe across files) | Claude |
 
 This is the single most valuable addition for the report: it turns "the engines agree" into

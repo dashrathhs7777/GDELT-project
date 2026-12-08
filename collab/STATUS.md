@@ -27,7 +27,8 @@
 | Tests | 34 pass; fixed: Spark tests failed when `stack.sh env` was sourced and HDFS was stopped | `tests/conftest.py` |
 | Docs | `docs/ARCHITECTURE.md`, `collab/DEMO.md` updated with all numbers above | |
 
-Not done from plan 3.1: MapReduce and pandas in the scaling grid, and 3 repeats per point (single
+Plan 3.1 also ran MapReduce and pandas at every size: the three engines stay within about 10% of
+each other from 1 to 24 months (`reports/scaling.md` §4). Not done: 3 repeats per point (single
 runs only). Machine state left: HDFS, Kafka, Cassandra stopped; web server running on port 8000.
 
 ## What works (two years: 713 files, 86.2 M rows)
