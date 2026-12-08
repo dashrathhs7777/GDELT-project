@@ -118,6 +118,18 @@
     <div class="bars" id="times"></div>
   </section>
 
+  <section class="block" aria-labelledby="scale-title">
+    <h2 id="scale-title">Does it scale?</h2>
+    <p class="how">The same count, rerun on more data, more cores and two kinds of storage. Each bar is one fresh Spark run.</p>
+    <h3 style="margin-top:22px">More data: runtime grows in a straight line</h3>
+    <div class="bars" id="scale-size"></div>
+    <h3 style="margin-top:26px">More cores (6 months)</h3>
+    <div class="bars" id="scale-cores"></div>
+    <h3 style="margin-top:26px">HDFS vs plain files (24 months)</h3>
+    <div class="bars" id="scale-store"></div>
+    <p class="note" id="scale-note"></p>
+  </section>
+
   <section class="block" aria-labelledby="check-title">
     <h2 id="check-title">How we know the numbers are right</h2>
     <div class="checks" id="checks"></div>
@@ -129,6 +141,7 @@
 </main>
 
 <script>
+const $id = id => document.getElementById(id);
 const fmt = n => n == null ? "–" : Number(n).toLocaleString("en-US");
 const gb = b => b == null ? "–" : (b / 1e9).toFixed(1) + " GB";
 const sec = s => s == null ? "–" : s >= 120 ? `${(s / 60).toFixed(1)} min` : `${s.toFixed(0)} s`;
@@ -150,7 +163,7 @@ const NODES = [
   { id: "cass",   x: 725, y: 300, t: "Cassandra",         s: "serving database" },
   { id: "hive",   x: 895, y: 0,   t: "Hive",              s: "SQL over gold" },
   { id: "ui",     x: 895, y: 120, t: "Interface",         s: "FastAPI + DuckDB" },
-  { id: "model",  x: 895, y: 210, t: "M1 model",          s: "LightGBM forecast" },
+  { id: "model",  x: 895, y: 210, t: "Models M1 + M2",     s: "forecast + early warning" },
 ];
 const EDGES = [
   ["gdelt", "stage"], ["stage", "hdfs"], ["stage", "kafka", "v"], ["live", "kafka"],
@@ -234,9 +247,10 @@ const STEPS = [
       ["/gdelt/raw (live)", d.hdfs?.raw ? `${fmt(d.hdfs.raw.files)} files, ${gb(d.hdfs.raw.bytes)}` : "HDFS not running"],
       ["/gdelt/silver (live)", d.hdfs?.silver ? gb(d.hdfs.silver.bytes) : "–"],
       ["/gdelt/gold (live)", d.hdfs?.gold ? gb(d.hdfs.gold.bytes) : "–"],
-      ["Block size / replication", "128 MB / 1"]],
+      ["Block size / replication", "128 MB / 1"],
+      ["Same count, plain files vs HDFS (24 months)", (() => { const h = scal(d, 24, 2, "hdfs"), f = scal(d, 24, 2, "local"); return h && f ? `${f.seconds} s vs ${h.seconds} s` : "–"; })()]],
     cmd: "scripts/stack.sh hdfs-start\nhdfs dfs -ls /gdelt/raw | head -5\nhdfs dfs -du -s -h /gdelt/raw\nhdfs fsck /gdelt/raw -files -blocks | tail -12",
-    ask: ["What happens if a node dies?", "With replication 3 on a real cluster, HDFS re-reads the block from another copy. On one laptop that cannot be shown; it is the planned multi-node step."],
+    ask: ["Does HDFS make it faster here?", "No: measured, plain files are about 11% faster on one machine. HDFS is there for many machines: blocks spread across them with copies, so a dead disk loses nothing and each task runs where its data is."],
   },
   {
     k: "4 · Batch, the classic way", title: "MapReduce: count by place, month and kind", nodes: ["hdfs", "mr", "check"],
@@ -266,9 +280,9 @@ const STEPS = [
     k: "7 · Real time", title: "Kafka → Spark Streaming → Cassandra", nodes: ["live", "stage", "kafka", "stream", "cass"],
     what: "Events are published into a Kafka topic (4 partitions), either replayed from the staged files or from the live 15-minute GDELT feed. Spark Structured Streaming reads the topic in small micro-batches, drops repeated event IDs and keeps running counts per place per day in Cassandra.",
     why: "Kafka separates whoever produces data from whoever consumes it and can replay from any point. Cassandra is built for fast writes and for reading one partition quickly: here the partition key is the place and rows are ordered by date, which is exactly the interface's question.",
-    facts: d => [["Rows replayed (test)", fmt(d.st?.input_rows)], ["Micro-batches / time", d.st ? `${d.st.micro_batches} in ${d.st.seconds} s` : "–"], ["Stream vs batch, complete days", "match exactly"], ["Cassandra read, median / p95", d.cs ? `${d.cs.read_ms_median} / ${d.cs.read_ms_p95} ms` : "–"]],
-    cmd: "scripts/stack.sh kafka-start && scripts/stack.sh cassandra-start\npython scripts/kafka_replay.py --days 20240401 20240402\npython scripts/run_stream.py\ncqlsh -e \"SELECT date, total_events, protest FROM gdelt.country_day_stream WHERE country='KE' LIMIT 5;\"",
-    ask: ["What does Kafka add over reading files?", "The same streaming job runs on a replay or on the live feed, and nothing is lost if the consumer stops: it resumes from its last offset."],
+    facts: d => [["Rows replayed (8 days, 7–14 Jul 2025)", fmt(d.st?.input_rows)], ["Micro-batches / time", d.st ? `${d.st.micro_batches} in ${d.st.seconds} s` : "–"], ["Complete day 7 Jul 2025, stream vs batch", "223 places, 0 cells differ"], ["Cassandra rows (2 years of place-days)", fmt(d.cs?.rows_in_table)], ["Read one place (730 days), median / p95", d.cs ? `${d.cs.read_ms_median} / ${d.cs.read_ms_p95} ms` : "–"]],
+    cmd: "scripts/stack.sh kafka-start && scripts/stack.sh cassandra-start\npython scripts/kafka_replay.py --days 20250707 20250708 20250709 20250710 20250711 20250712 20250713 20250714\npython scripts/run_stream.py\ncqlsh -e \"SELECT date, total_events, protest FROM gdelt.country_day_stream WHERE country='KE' LIMIT 5;\"",
+    ask: ["Why do only some streamed days match?", "GDELT reports an event up to 7 days late, so a day is complete only once the next 7 daily files have arrived. 7 July had all 8 of its files replayed and matches exactly; later days are still waiting for their late reports, as a real stream would be."],
   },
   {
     k: "8 · Serving", title: "The interface", nodes: ["gold", "cass", "ui"],
@@ -279,14 +293,17 @@ const STEPS = [
     ask: ["Why compare a place with itself?", "Raw counts mostly show how much a country is covered by the news. A share against its own normal shows when something actually changed."],
   },
   {
-    k: "9 · Analytics", title: "Forecasting model and findings", nodes: ["gold", "model"],
-    what: "M1 is a gradient-boosted tree model (LightGBM) that predicts next week's protest, conflict and cooperation share for each place from its recent weeks, its neighbours, population and GDP. It is tested week by week on the last 25 weeks it has never seen, against three simple baselines.",
+    k: "9 · Analytics", title: "Two models, tested on data they never saw", nodes: ["gold", "model"],
+    what: "M1 (LightGBM) predicts next week's protest, conflict and cooperation share for each place from its recent weeks, its neighbours, population and GDP. M2 is an early-warning classifier: will next week be a spike far above the place's own past? Both are tested week by week on the last 25 weeks, then frozen at the end of 2025 and scored on 47 weeks of 2026, which they never saw.",
     why: "A model is only worth having if it beats the simple answer. A sign test over every prediction tells us whether the improvement is real.",
-    facts: d => (d.m1 || []).map(m => [`${m.measure}: error M1 vs best baseline`, `${m.mae_pp.gbm.toFixed(2)} vs ${m.mae_pp[m.best_baseline].toFixed(2)} pp${m.beats_all_baselines ? " ✓" : ""}`]),
-    cmd: "python scripts/train_m1.py\ncat reports/m1_model.md",
-    ask: ["Does the model work?", "On two years of data it beats all three baselines for all three measures (sign test p < 0.001), but the gain is modest: most of the signal is last week's value."],
+    facts: d => [
+      ...(d.fw?.m1 || []).map(m => [`M1 on 2026, ${m.measure}: error vs best baseline`, `${m.mae_pp.gbm.toFixed(2)} vs ${m.mae_pp[m.best_baseline].toFixed(2)} pp${m.beats_all_baselines ? " ✓" : ""}`]),
+      ...(d.m2 || []).map(m => [`M2 ${m.measure}: precision of top-10 alarms`, `${Math.round(m.precision_top10.gbm * 100)}% (simple alarm ${Math.round(m.precision_top10.rising * 100)}%, chance ${(m.base_rate * 100).toFixed(1)}%)`])],
+    cmd: "python scripts/train_m1.py && python scripts/train_m2.py\npython scripts/forward_test_2026.py\ncat reports/forward_test_2026.md",
+    ask: ["Do the models work?", "M1 beats every simple baseline, also on 2026 data it never saw, but the gain is modest. M2 catches spikes 6 to 9 times better than chance, yet no better than the simple rule 'it was already rising last week': warning signs are mostly momentum."],
   },
 ];
+const scal = (d, months, cores, storage) => (d.sc || []).find(r => r.months === months && r.cores === cores && r.storage === storage);
 const bench = (d, engine, task) => (d.b || []).find(r => r.engine === engine && (!task || r.task.includes(task)))?.seconds;
 
 let cur = 0;
@@ -337,7 +354,7 @@ async function main() {
 
   try {
     const r = await (await fetch("/api/pipeline")).json();
-    D = { q: r.quality, b: r.benchmarks, ec: r.engine_check, st: r.stream, cs: r.cassandra, m1: r.m1, hdfs: r.hdfs, pc: r.pandas_check, live: r.live };
+    D = { q: r.quality, b: r.benchmarks, ec: r.engine_check, st: r.stream, cs: r.cassandra, m1: r.m1, m2: r.m2, fw: r.forward, sc: r.scaling, hdfs: r.hdfs, pc: r.pandas_check, live: r.live };
   } catch (e) { D = {}; }
   const q = D.q || {};
 
@@ -360,6 +377,18 @@ async function main() {
   const b = D.b || [];
   const same = r => r.task.includes("same count") || r.engine === "MapReduce" || r.engine === "pandas";
   bars("times", b.map(r => [`${r.engine}: ${r.task}`, r.seconds, sec(r.seconds), same(r)]), Math.max(1, ...b.map(r => r.seconds)));
+
+  if ((D.sc || []).length) {
+    const size = [1, 3, 6, 12, 24].map(m => scal(D, m, 2, "hdfs")).filter(Boolean);
+    const mx = Math.max(...size.map(r => r.seconds));
+    bars("scale-size", size.map(r => [`${r.months} month${r.months > 1 ? "s" : ""} · ${(r.gzip_bytes / 1e9).toFixed(1)} GB`, r.seconds, sec(r.seconds)]), mx);
+    const cores = [1, 2, 4].map(c => scal(D, 6, c, "hdfs")).filter(Boolean);
+    bars("scale-cores", cores.map(r => [`${r.cores} core${r.cores > 1 ? "s" : ""}`, r.seconds, `${sec(r.seconds)} · ${(cores[0].seconds / r.seconds).toFixed(2)}×`]), cores[0].seconds);
+    const h = scal(D, 24, 2, "hdfs"), f = scal(D, 24, 2, "local");
+    if (h && f) bars("scale-store", [["HDFS", h.seconds, sec(h.seconds)], ["Plain files", f.seconds, sec(f.seconds), true]], Math.max(h.seconds, f.seconds));
+    const big = size[size.length - 1];
+    $id("scale-note").textContent = `About ${Math.round(big.seconds / (big.gzip_bytes / 1e9))} seconds per GB of gzip once start-up is paid. Four cores give ${(cores[0].seconds / cores[cores.length - 1].seconds).toFixed(2)}× because they are shared with the desktop and the job waits on unzipping text; on a cluster every machine adds its own cores and disk. Plain files beat HDFS on one machine: HDFS pays for coordination it only needs with many machines.`;
+  }
 
   const m1ok = (D.m1 || []).filter(m => m.beats_all_baselines).length;
   document.getElementById("checks").innerHTML = [

@@ -216,6 +216,9 @@ def pipeline():
         "stream": load_json("stream_check.json"),
         "cassandra": load_json("cassandra_check.json"),
         "m1": load_json("m1_eval.json"),
+        "m2": load_json("m2_eval.json"),
+        "forward": load_json("forward_2026.json"),
+        "scaling": load_json("scaling.json"),
         "live": live,
         "hdfs": hdfs,
     }
