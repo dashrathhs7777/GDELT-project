@@ -1,7 +1,7 @@
 # Demo script: Civilization Pulse (about 12 minutes)
 
 The story in one line: **"Global news reports 100,000+ events a day. We built a pipeline on
-HDFS, MapReduce, Spark, Hive, Kafka and Cassandra that turns 23 million of them into a
+HDFS, MapReduce, Spark, Hive, Kafka and Cassandra that turns 86 million of them into a
 page showing where the world departed from its own normal, and we checked every number
 two ways."**
 
@@ -36,17 +36,18 @@ python -m uvicorn app.server:app --port 8000   # open http://localhost:8000, the
 ## 1. The problem (1 min, slides or README)
 
 - GDELT codes world news into events (who did what to whom, where, when): 58 columns, one
-  file per day. Our slice: 182 daily files, 1 Jan to 30 Jun 2024, **23.4 million rows,
-  9.2 GB of text** (1.5 GB zipped).
+  file per day. Our slice: 713 daily files, 1 Jan 2024 to 31 Dec 2025, **86.2 million rows,
+  about 30 GB of text** (5.2 GB zipped; 18 days missing in a GDELT outage).
 - Raw counts mislead: the US and Israel dominate because they are covered most. So every figure
   is **a share of a place's own events, compared with that place's own usual level**.
-- Show the data-flow diagram in `README.md` ("Data flow").
+- Open **http://localhost:8000/pipeline** and walk the architecture diagram (step buttons or
+  arrow keys); `docs/ARCHITECTURE.md` explains each box.
 
 ## 2. HDFS: the data lake (1 min, live)
 
 ```bash
 hdfs dfs -ls /gdelt/raw | head -5
-hdfs dfs -du -s -h /gdelt/raw              # ~1.5 GB of gzip
+hdfs dfs -du -s -h /gdelt/raw              # ~5.4 GB of gzip, 713 files
 hdfs fsck /gdelt/raw -files -blocks | tail -12   # one block per daily file; replication 1 on one node
 ```
 
@@ -78,17 +79,17 @@ Result: **see `reports/near_duplicates.md` for the share of records that are nea
 
 ## 4. Spark + Hive: the main pipeline, and proof the engines agree (2 min, show, do not rerun)
 
-The full Spark job takes ~11 minutes, so show its output rather than running it:
+The full Spark job takes about an hour on two years, so show its output rather than running it:
 
 ```bash
 cat data/processed/quality.json            # the cleaning funnel, one pass
-cat data/processed/engine_check.json       # MapReduce vs Spark: 5,858 keys, 0 differ
+cat data/processed/engine_check.json       # MapReduce vs Spark: 22,632 keys, 0 differ
 ```
 
 Say the three facts:
-1. Funnel: 23,395,578 rows → 22,399,030 kept (no place, bad date, or reported > 7 days late).
-2. **MapReduce and Spark agree on all 5,858 keys; pandas agrees on all 40,419 place-days.**
-3. Same count on one machine: MapReduce 94 s, Spark 88 s, pandas 91 s. On one laptop there is
+1. Funnel: 86,241,542 rows → 82,734,220 kept (no place, bad date, or reported > 7 days late).
+2. **MapReduce and Spark agree on all 22,632 keys; pandas agrees on all 158,144 place-days.**
+3. Same count on one machine: MapReduce 288 s, Spark 301 s, pandas 397 s. On one laptop there is
    nothing to distribute; the scaling experiment (plan phase 3) is where Spark should pull away.
 
 Hive (live, a few seconds per query):
@@ -136,8 +137,9 @@ interface asks "every day of one place"; measured read latency median 2.2 ms, p9
 ## 7. Model and honesty (1 min)
 
 `reports/m1_model.md`: a gradient-boosted model vs three simple baselines, rolling origin.
-On 6 months it **does not reliably beat "the place's own usual level"**. Say it as a result:
-weekly shares are mostly persistence plus noise at this grain; the 2-year rerun decides it.
+On 6 months it did not beat "the place's own usual level"; **on 2 years it beats all three
+baselines on all three measures** (sign test p < 0.001). Say both: more history is what made
+the model worth having, and the gain is modest because last week's value carries most signal.
 
 ## 8. Close (30 s)
 
@@ -151,8 +153,8 @@ validated against ACLED.
 
 | Question | Short answer |
 | --- | --- |
-| Why both MapReduce and Spark? | Same count two ways is the correctness check (0 of 5,858 keys differ); MapReduce shows the shuffle explicitly; Spark does the multi-table pipeline in one job with far less code. |
-| Why is Spark not faster? | One machine, one 9 GB scan: all three engines are bound by gunzip + parsing. Spark's advantage is multi-stage work and more machines; the scaling experiment is planned to measure it. |
+| Why both MapReduce and Spark? | Same count two ways is the correctness check (0 of 22,632 keys differ); MapReduce shows the shuffle explicitly; Spark does the multi-table pipeline in one job with far less code. |
+| Why is Spark not faster? | One machine, one 30 GB scan: all three engines are bound by gunzip + parsing. Spark's advantage is multi-stage work and more machines; the scaling experiment is planned to measure it. |
 | Why Cassandra, not just Parquet? | The serving query is "all days of one place": one partition read, 2 ms, and it takes the streaming upserts. Parquet is the analytical store; Cassandra the serving store. |
 | What does Kafka add over reading files? | Decouples producers from consumers; replay from any offset; the same stream job runs on a replay or on the live 15-minute GDELT 2.0 feed. |
 | Is GDELT ground truth? | No: it is news-reported, machine-coded events. About 55% field accuracy and ~20% redundancy have been measured (Hong et al. 2025); we report shares against a place's own normal, collapse near-duplicates, and state the limits on the page. |

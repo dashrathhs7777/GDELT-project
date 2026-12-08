@@ -178,6 +178,53 @@ def events(country: str = Query(..., min_length=2, max_length=3), week: dt.date 
     return out
 
 
+SERVICES = {  # name -> local port; the stack binds everything to localhost
+    "HDFS NameNode": 9000, "HDFS DataNode": 9866, "Kafka": 9092, "Cassandra": 9042,
+}
+
+
+def _port_open(port: int) -> bool:
+    import socket
+    with socket.socket() as s:
+        s.settimeout(0.3)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def _hdfs_summary(path: str) -> dict | None:
+    """Live size of an HDFS directory via the NameNode's WebHDFS REST API (None if HDFS is down)."""
+    import urllib.request
+    url = f"http://127.0.0.1:9870/webhdfs/v1{path}?op=GETCONTENTSUMMARY"
+    try:
+        with urllib.request.urlopen(url, timeout=1.5) as r:
+            s = json.loads(r.read())["ContentSummary"]
+        return {"files": s["fileCount"], "bytes": s["length"]}
+    except Exception:
+        return None
+
+
+@app.get("/api/pipeline")
+def pipeline():
+    """Everything the 'How it works' page shows: measured results of the last run plus live status."""
+    live = {name: _port_open(port) for name, port in SERVICES.items()}
+    hdfs = {d: _hdfs_summary(f"/gdelt/{d}") for d in ("raw", "silver", "gold", "mr")} if live["HDFS NameNode"] else {}
+    return {
+        "quality": load_json("quality.json"),
+        "benchmarks": load_json("benchmarks.json"),
+        "engine_check": load_json("engine_check.json"),
+        "pandas_check": (load_json("timings.json") or {}).get("pandas_vs_spark"),
+        "stream": load_json("stream_check.json"),
+        "cassandra": load_json("cassandra_check.json"),
+        "m1": load_json("m1_eval.json"),
+        "live": live,
+        "hdfs": hdfs,
+    }
+
+
+@app.get("/pipeline")
+def pipeline_page():
+    return FileResponse(STATIC / "pipeline.html")
+
+
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
