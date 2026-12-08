@@ -40,6 +40,9 @@ python -m uvicorn app.server:app --port 8000   # open http://localhost:8000, the
   about 30 GB of text** (5.2 GB zipped; 18 days missing in a GDELT outage).
 - Raw counts mislead: the US and Israel dominate because they are covered most. So every figure
   is **a share of a place's own events, compared with that place's own usual level**.
+- Open **http://localhost:8000/eda** first: one raw day (pick 25 June 2024), the 58 columns, one
+  row read as a sentence, and the quality problems the pipeline cleans. Point out Kenya: 1.3% of
+  rows, but 8% of its events are protests vs 0.9% worldwide.
 - Open **http://localhost:8000/pipeline** and walk the architecture diagram (step buttons or
   arrow keys); `docs/ARCHITECTURE.md` explains each box.
 

@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raw data · Civilization Pulse</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2315202b'/%3E%3Crect x='3' y='3' width='4' height='4' fill='%23e1e5e4'/%3E%3Crect x='9' y='3' width='4' height='4' fill='%23c2362e'/%3E%3Crect x='3' y='9' width='4' height='4' fill='%236da7ec'/%3E%3Crect x='9' y='9' width='4' height='4' fill='%23e1e5e4'/%3E%3C/svg%3E">
+<link rel="preload" href="/static/fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .nav { margin-left: auto; display: flex; gap: 2px; }
+  .nav a { text-decoration: none; color: var(--ink-2); padding: 7px 12px; border-radius: 3px; font-stretch: 92%; }
+  .nav a:hover { color: var(--ink); }
+  .nav a[aria-current="page"] { color: var(--paper); background: var(--ink); font-weight: 600; }
+
+  .pick { display: flex; align-items: center; gap: 10px; margin-top: 22px; flex-wrap: wrap; color: var(--ink-2); font-size: 0.92rem; }
+  .pick select, .pick button { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--ink-3); border-radius: 3px; padding: 6px 10px; }
+  .pick button { cursor: pointer; }
+  .pick .busy { color: var(--ink-3); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px; margin-top: 30px; }
+  .tile { border-top: 3px solid var(--ink); padding-top: 10px; }
+  .tile b { display: block; font-size: 1.9rem; font-weight: 780; font-stretch: 112%; line-height: 1.1; }
+  .tile span { color: var(--ink-2); font-size: 0.88rem; }
+
+  section.block { padding: 40px 0; border-top: 1px solid var(--rule); }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; margin-top: 20px; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-top: 20px; }
+  @media (max-width: 900px) { .two, .three { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+  h3.ct { margin: 0 0 4px; font-size: 0.98rem; }
+  .ct-how { color: var(--ink-3); font-size: 0.84rem; margin-bottom: 12px; max-width: 52ch; }
+
+  /* the example row */
+  .sentence { margin-top: 18px; font-size: clamp(1.2rem, 2.4vw, 1.7rem); font-weight: 650; font-stretch: 106%; line-height: 1.3; max-width: 36ch; }
+  .sentence em { font-style: normal; color: var(--hi-3); }
+  .sentence small { display: block; font-size: 0.9rem; font-weight: 400; color: var(--ink-2); margin-top: 8px; font-stretch: 100%; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px 36px; margin-top: 24px; }
+  .group h4 { margin: 14px 0 4px; font-size: 0.74rem; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+  .kv { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) minmax(0, 1.2fr); gap: 0 10px; font-size: 0.82rem; padding: 3px 0; border-bottom: 1px solid var(--rule); }
+  .kv .i { color: var(--ink-3); }
+  .kv .k { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kv .v { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kv .v.empty { color: var(--ink-3); font-weight: 400; }
+  .kv.used .k { color: var(--ink); font-weight: 600; }
+
+  /* horizontal bars */
+  .hb { display: grid; gap: 5px; }
+  .hb .r { display: grid; grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr) 4.2em; gap: 10px; align-items: center; font-size: 0.86rem; }
+  .hb .l { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hb .t { height: 16px; display: block; }
+  .hb .f { height: 100%; display: block; background: var(--ink); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .hb .f.hot { background: var(--hi-3); }
+  .hb .f.soft { background: var(--ink-3); }
+  .hb .v { text-align: right; font-weight: 600; }
+  .hb .r:hover .l { color: var(--ink); }
+
+  /* vertical histograms */
+  .vh { display: flex; align-items: flex-end; gap: 2px; height: 150px; border-bottom: 1px solid var(--ink-3); }
+  .vh i { flex: 1 1 0; background: var(--ink); border-radius: 4px 4px 0 0; min-height: 1px; display: block; }
+  .vh i.neg { background: var(--hi-2); } .vh i.pos { background: var(--lo-2); } .vh i.mid { background: var(--ink-3); }
+  .vh i:hover { outline: 2px solid var(--ink); outline-offset: 0; }
+  .axis { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--ink-3); margin-top: 5px; }
+
+  /* columns table */
+  .cols { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.84rem; }
+  .cols th { text-align: left; font-weight: 600; color: var(--ink-3); font-size: 0.76rem; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--ink-3); }
+  .cols td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  .cols td.num { text-align: right; }
+  .cols tr.gh td { padding-top: 16px; font-size: 0.74rem; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); border-bottom: 0; }
+  .cols tr.used td:nth-child(2) { font-weight: 650; }
+  .fillbar { display: flex; align-items: center; gap: 8px; }
+  .fillbar span { display: block; width: 110px; height: 10px; background: var(--mid); border-radius: 2px; overflow: hidden; }
+  .fillbar span i { display: block; height: 100%; background: var(--ink); }
+  .cols .ex { color: var(--ink-2); max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 0.7rem; color: var(--paper); background: var(--ink); border-radius: 2px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+  @media (max-width: 700px) { .cols .ex, .cols th:last-child { display: none; } }
+
+  /* map */
+  .map { width: 100%; aspect-ratio: 2 / 1; display: block; background: color-mix(in srgb, var(--mid) 45%, transparent); border-radius: 4px; }
+  .keys { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.84rem; color: var(--ink-2); margin-top: 10px; }
+  .keys label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+  .samp { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 16px; }
+  .samp th { text-align: left; color: var(--ink-3); font-weight: 600; font-size: 0.76rem; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--ink-3); white-space: nowrap; }
+  .samp td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--rule); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  .note2 { color: var(--ink-2); font-size: 0.92rem; max-width: 64ch; margin-top: 14px; }
+  .note2 b { color: var(--ink); }
+
+  .tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--paper); font-size: 0.8rem; padding: 6px 9px; border-radius: 3px; z-index: 10; opacity: 0; transition: opacity .1s; max-width: 280px; }
+  footer { padding: 30px 0 60px; color: var(--ink-3); font-size: 0.85rem; border-top: 1px solid var(--rule); }
+</style>
+</head>
+<body>
+<header class="mast">
+  <a class="wordmark" href="/">Civilization Pulse</a>
+  <nav class="nav" aria-label="Pages">
+    <a href="/">Findings</a>
+    <a href="/eda" aria-current="page">Raw data</a>
+    <a href="/pipeline">How it works</a>
+  </nav>
+</header>
+
+<main>
+  <section class="lede">
+    <h1 id="headline">What one day of raw GDELT looks like</h1>
+    <p>Before any cleaning: one daily file exactly as downloaded, read straight from <code>data/staged</code>. Pick any of the days.</p>
+    <div class="pick">
+      <label for="day">Day</label>
+      <select id="day"></select>
+      <button type="button" id="rand">Random day</button>
+      <span class="busy" id="busy" aria-live="polite"></span>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section class="block" aria-labelledby="row-title">
+    <h2 id="row-title">One row, read as a sentence</h2>
+    <p class="how">Each row is one event that software read in a news article: who did what to whom, where. Bold field names are the ones the pipeline uses.</p>
+    <p class="sentence" id="sentence"></p>
+    <div class="pick"><button type="button" id="another">Another row</button></div>
+    <div class="groups" id="groups"></div>
+  </section>
+
+  <section class="block" aria-labelledby="cols-title">
+    <h2 id="cols-title">The 58 columns</h2>
+    <p class="how">The file has no header row; these are the official codebook names. "Filled" is the share of rows with a value. Many actor detail fields are almost always empty.</p>
+    <div class="scroll"><table class="cols" id="cols"></table></div>
+  </section>
+
+  <section class="block" aria-labelledby="what-title">
+    <h2 id="what-title">What gets reported</h2>
+    <div class="three">
+      <div><h3 class="ct">Kind of event</h3><p class="ct-how">The project's four groups of CAMEO codes.</p><div class="hb" id="kinds"></div></div>
+      <div><h3 class="ct">QuadClass</h3><p class="ct-how">GDELT's own four-way split. Most news is talk, not action.</p><div class="hb" id="quad"></div></div>
+      <div><h3 class="ct">Top event types</h3><p class="ct-how">CAMEO root codes 01–20.</p><div class="hb" id="roots"></div></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="where-title">
+    <h2 id="where-title">Where it happened</h2>
+    <div class="two">
+      <div>
+        <h3 class="ct">Every event placed on a map</h3>
+        <p class="ct-how">Up to 15,000 sampled rows at their ActionGeo latitude and longitude. No base map is drawn: the continents appear from the data alone.</p>
+        <canvas class="map" id="map" width="1200" height="600" role="img" aria-label="Dot map of event locations"></canvas>
+        <div class="keys" id="mapkeys"></div>
+      </div>
+      <div>
+        <h3 class="ct">Top places</h3>
+        <p class="ct-how">Raw counts mostly measure news coverage, which is why the project compares each place with itself.</p>
+        <div class="hb" id="places"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="how-title">
+    <h2 id="how-title">How it was reported</h2>
+    <div class="three">
+      <div><h3 class="ct">Goldstein scale</h3><p class="ct-how">Theoretical impact of the event type: −10 hostile, +10 cooperative.</p><div class="vh" id="gold"></div><div class="axis"><span>−10</span><span>0</span><span>+10</span></div></div>
+      <div><h3 class="ct">Average tone of the articles</h3><p class="ct-how">Sentiment of the coverage, clipped to ±15.</p><div class="vh" id="tone"></div><div class="axis"><span>−15</span><span>0</span><span>+15</span></div></div>
+      <div><h3 class="ct">Mentions per event</h3><p class="ct-how">Very skewed: most events are mentioned a few times, a handful thousands of times.</p><div class="hb" id="ment"></div></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="q-title">
+    <h2 id="q-title">Data quality: why the pipeline cleans</h2>
+    <div class="two">
+      <div>
+        <h3 class="ct">Days between the event and the report</h3>
+        <p class="ct-how">Rows more than 7 days late (red) are dropped by the pipeline.</p>
+        <div class="hb" id="lag"></div>
+        <p class="note2" id="lagnote"></p>
+      </div>
+      <div>
+        <h3 class="ct">Problems in this file</h3>
+        <p class="ct-how">Share of rows.</p>
+        <div class="hb" id="qual"></div>
+        <h3 class="ct" style="margin-top:26px">Top news sites</h3>
+        <p class="ct-how" id="sitesnote"></p>
+        <div class="hb" id="sites"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="s-title">
+    <h2 id="s-title">A random sample of rows</h2>
+    <p class="how">Twelve rows picked at random, key columns only. Full sample with headers: <code>python scripts/eda_day.py &lt;day&gt;</code>.</p>
+    <div class="scroll"><table class="samp" id="samp"></table></div>
+  </section>
+
+  <footer>Computed live by DuckDB from the gzip file each time a day is picked (about 3 seconds); nothing here is pre-cleaned.</footer>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n).toLocaleString("en-US");
+const pc = (x, d = 1) => `${(x * 100).toFixed(d)}%`;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const dayLabel = d => new Date(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const USED = new Set(["GLOBALEVENTID", "SQLDATE", "Actor1Code", "Actor1Name", "Actor1CountryCode", "Actor2Code", "Actor2Name", "Actor2CountryCode", "EventCode", "EventRootCode", "QuadClass", "GoldsteinScale", "NumMentions", "NumArticles", "AvgTone", "ActionGeo_FullName", "ActionGeo_CountryCode", "DATEADDED", "SOURCEURL"]);
+const GROUPS = [["When", 0, 4], ["Actor 1: who", 5, 14], ["Actor 2: to whom", 15, 24], ["The action: what", 25, 34], ["Where", 35, 55], ["Bookkeeping", 56, 57]];
+const QUAD = { 1: "Verbal cooperation", 2: "Material cooperation", 3: "Verbal conflict", 4: "Material conflict" };
+const KIND_HOT = { protest: true };
+
+// shared hover tooltip for every mark carrying data-tip
+const tip = $("tip");
+document.addEventListener("mousemove", e => {
+  const t = e.target.closest("[data-tip]");
+  if (!t) { tip.style.opacity = 0; return; }
+  tip.textContent = t.dataset.tip; tip.style.opacity = 1;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (e.clientY + 14) + "px";
+});
+
+function hbars(id, items, total, opts = {}) {
+  const max = Math.max(...items.map(i => i.n), 1);
+  $(id).innerHTML = items.map(i => {
+    const share = total ? i.n / total : null;
+    const val = opts.pct ? pc(i.n, 1) : share != null ? pc(share, share < 0.01 ? 2 : 1) : fmt(i.n);
+    const tipTxt = `${i.label}: ${opts.pct ? pc(i.n, 2) : fmt(i.n) + (share != null ? ` rows (${pc(share, 2)})` : "")}`;
+    return `<div class="r" data-tip="${esc(tipTxt)}"><span class="l">${esc(i.label)}</span>
+      <span class="t"><span class="f ${i.cls || ""}" style="width:${(100 * i.n / max).toFixed(2)}%"></span></span>
+      <span class="v">${val}</span></div>`;
+  }).join("");
+}
+
+function vhist(id, items, total, cls, label) {
+  const max = Math.max(...items.map(i => i.n), 1);
+  $(id).innerHTML = items.map(i => `<i class="${cls(i.x)}" style="height:${(100 * i.n / max).toFixed(2)}%"
+    data-tip="${esc(`${label} ${i.x}: ${fmt(i.n)} rows (${pc(i.n / total)})`)}"></i>`).join("");
+}
+
+let D = null, ex = 0, mapOn = new Set(["protest"]);
+
+function showExample() {
+  const r = D.examples[ex % D.examples.length];
+  $("sentence").innerHTML = `${esc(r.Actor1Name)} <em>${esc(r.action.toLowerCase() || "event " + r.EventCode)}</em> ${esc(r.Actor2Name)}, in ${esc(r.ActionGeo_FullName)}
+    <small>Event ${esc(r.GLOBALEVENTID)} · CAMEO code ${esc(r.EventCode)} · Goldstein ${esc(r.GoldsteinScale)} · ${fmt(r.NumMentions)} mentions in ${fmt(r.NumArticles)} articles · ${esc(r.SOURCEURL.replace(/^https?:\/\/(www\.)?/, "").slice(0, 70))}</small>`;
+  const names = D.columns.map(c => c.name);
+  $("groups").innerHTML = GROUPS.map(([g, a, b]) => `<div class="group"><h4>${g}</h4>${names.slice(a, b + 1).map((n, k) => {
+    const v = r[n];
+    return `<div class="kv ${USED.has(n) ? "used" : ""}"><span class="i">${a + k}</span><span class="k">${n}</span><span class="v ${v == null ? "empty" : ""}" title="${esc(v)}">${v == null ? "empty" : esc(v)}</span></div>`;
+  }).join("")}</div>`).join("");
+}
+
+function drawMap() {
+  const cv = $("map"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue("--ink").trim(), hot = css.getPropertyValue("--hi-3").trim();
+  g.clearRect(0, 0, W, H);
+  const pts = D.points;
+  const draw = (filter, color, alpha, r) => {
+    g.fillStyle = color; g.globalAlpha = alpha;
+    for (const [lat, lon, k] of pts) if (filter(k)) { g.beginPath(); g.arc((lon + 180) / 360 * W, (90 - lat) / 180 * H, r, 0, 7); g.fill(); }
+  };
+  draw(k => !mapOn.has(k), ink, 0.32, 2.4);
+  draw(k => mapOn.has(k), hot, 0.6, 3.2);
+  g.globalAlpha = 1;
+}
+
+function render() {
+  const n = D.rows, q = D.quality;
+  $("headline").textContent = `What ${dayLabel(D.day)} looks like in raw GDELT`;
+  $("tiles").innerHTML = [
+    [fmt(n), "rows (events) in one day"], ["58", "columns, tab-separated, no header"],
+    [fmt(D.n_sites), "different news sites"], [pc(q.near_dup), "near-duplicate rows"],
+  ].map(([b, s]) => `<div class="tile"><b>${b}</b><span>${s}</span></div>`).join("");
+
+  ex = 0; showExample();
+
+  let html = `<thead><tr><th>#</th><th>Column</th><th>Filled</th><th class="num">Distinct values</th><th>Example (first row)</th></tr></thead><tbody>`;
+  for (const [g, a, b] of GROUPS) {
+    html += `<tr class="gh"><td colspan="5">${g}</td></tr>`;
+    for (let i = a; i <= b; i++) {
+      const c = D.columns[i];
+      html += `<tr class="${USED.has(c.name) ? "used" : ""}"><td>${i}</td><td>${c.name}${USED.has(c.name) ? '<span class="tag">used</span>' : ""}</td>
+        <td><span class="fillbar" data-tip="${esc(`${c.name}: ${pc(c.filled, 1)} of rows have a value`)}"><span><i style="width:${(c.filled * 100).toFixed(1)}%"></i></span>${pc(c.filled, 0)}</span></td>
+        <td class="num">${fmt(c.unique)}</td><td class="ex">${esc(c.example) || '<span style="color:var(--ink-3)">empty</span>'}</td></tr>`;
+    }
+  }
+  $("cols").innerHTML = html + "</tbody>";
+
+  hbars("kinds", D.kinds.map(k => ({ label: k.kind, n: k.n, cls: KIND_HOT[k.kind] ? "hot" : "" })), n);
+  hbars("quad", D.quad.map(k => ({ label: `${k.code} ${QUAD[k.code] || ""}`, n: k.n })), n);
+  hbars("roots", D.roots.map(k => ({ label: `${k.code} ${k.name}`, n: k.n })), n);
+  hbars("places", D.places.map(p => ({ label: p.name, n: p.n })), n);
+
+  vhist("gold", D.goldstein, n, x => x < 0 ? "neg" : x > 0 ? "pos" : "mid", "Goldstein");
+  vhist("tone", D.tone, n, x => x < 0 ? "neg" : "pos", "Tone");
+  hbars("ment", D.mentions.map(m => ({ label: `${m.x} mention${m.x === "1" ? "" : "s"}`, n: m.n })), n);
+
+  hbars("lag", D.lag.map(l => ({ label: l.x, n: l.n, cls: l.o > 7 ? "hot" : "" })), n);
+  const odd = D.lag_days.slice(0, 4).map(l => `${fmt(l.lag)} days (${fmt(l.n)} rows)`).join(", ");
+  $("lagnote").innerHTML = `Late reports pile up on exact gaps: <b>${odd}</b>. These are articles mentioning "a week ago", "last month" or "last year", which the coder turns into a date. Only ${pc(q.late)} of rows are more than 7 days late.`;
+  hbars("qual", [
+    { label: "No second actor", n: q.no_actor2, cls: "soft" },
+    { label: "Near-duplicate", n: q.near_dup, cls: "hot" },
+    { label: "No first actor", n: q.no_actor1, cls: "soft" },
+    { label: "No place", n: q.no_place, cls: "hot" },
+    { label: "Over 7 days late", n: q.late, cls: "hot" },
+  ], 0, { pct: true });
+  $("sitesnote").textContent = `${fmt(D.n_sites)} sites in one day; a few aggregators dominate.`;
+  hbars("sites", D.sites.map(s => ({ label: s.site, n: s.n })), n);
+
+  const cols = ["GLOBALEVENTID", "SQLDATE", "Actor1Name", "action", "Actor2Name", "ActionGeo_FullName", "GoldsteinScale", "NumMentions", "AvgTone", "SOURCEURL"];
+  $("samp").innerHTML = `<thead><tr>${cols.map(c => `<th>${c === "action" ? "EventCode → action" : c}</th>`).join("")}</tr></thead><tbody>` +
+    D.sample.map(r => `<tr>${cols.map(c => {
+      let v = c === "action" ? `${r.EventCode} ${r.action}` : c === "AvgTone" && r[c] ? (+r[c]).toFixed(2) : r[c];
+      return `<td title="${esc(v)}">${v == null ? '<span style="color:var(--ink-3)">empty</span>' : esc(v)}</td>`;
+    }).join("")}</tr>`).join("") + "</tbody>";
+
+  $("mapkeys").innerHTML = ["protest", "conflict", "cooperation", "other"].map(k =>
+    `<label><input type="checkbox" value="${k}" ${mapOn.has(k) ? "checked" : ""}> highlight ${k}</label>`).join("");
+  drawMap();
+}
+
+async function load(day) {
+  $("busy").textContent = "Reading the file…";
+  try {
+    const r = await fetch(`/api/eda?day=${day}`);
+    if (!r.ok) throw new Error(await r.text());
+    D = await r.json();
+    history.replaceState(null, "", `#${day}`);
+    render();
+    $("busy").textContent = "";
+  } catch (e) { $("busy").textContent = "Could not read that day."; }
+}
+
+async function main() {
+  const days = await (await fetch("/api/eda/days")).json();
+  $("day").innerHTML = days.map(d => `<option value="${d}">${dayLabel(d)}</option>`).join("");
+  const want = location.hash.slice(1);
+  const start = days.includes(want) ? want : days.includes("20240625") ? "20240625" : days[days.length - 1];
+  $("day").value = start;
+  $("day").onchange = () => load($("day").value);
+  $("rand").onclick = () => { $("day").value = days[Math.floor(Math.random() * days.length)]; load($("day").value); };
+  $("another").onclick = () => { ex++; showExample(); };
+  $("mapkeys").addEventListener("change", e => { const k = e.target.value; e.target.checked ? mapOn.add(k) : mapOn.delete(k); drawMap(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => D && drawMap());
+  load(start);
+}
+main();
+</script>
+</body>
+</html>
