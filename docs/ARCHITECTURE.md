@@ -125,10 +125,13 @@ Times on this laptop: silver 42.6 min, gold 13.3 min, about an hour in total.
   updates running counts per place per day.
 - **Cassandra** stores those counts. Table design: **partition key = country, clustering
   key = date**, because the interface's question is "all days for one country", which is then
-  one partition read (median 2.2 ms, p95 3.7 ms).
-- Check: on every complete day, streamed counts equal the batch counts exactly.
-- Test run: 1,169,468 rows in 12 micro-batches, 31.5 s. (This was measured on the six-month
-  run; it has not yet been repeated on the two-year data.)
+  one partition read: 158,144 place-days loaded in 20 s, and reading one place's 730 days takes
+  a median 4.7 ms (p95 8.0 ms).
+- Replay of 8 days (7 to 14 July 2025): 960,005 rows into Kafka at about 16,000 messages a
+  second; Spark processed them in 10 micro-batches in 34 s.
+- Check: GDELT reports an event up to 7 days late, so a day is complete only once the next 7
+  daily files have arrived. 7 July 2025 was complete: **223 places x 4 counts, 0 cells differ**
+  from the batch table. Later days are short only by reports not yet replayed.
 
 ### 8. Serving: the interface
 
@@ -139,13 +142,23 @@ Times on this laptop: silver 42.6 min, gold 13.3 min, about an hour in total.
   (a robust z-score). Grey = normal, red = more than usual, blue = less.
 - Pages: `/` (the findings) and `/pipeline` (how it works, with live engine status).
 
-### 9. Analytics: model and findings
+### 9. Analytics: two models and findings
 
 - **M1** (`scripts/train_m1.py`): LightGBM predicts each country's next-week share from its
   recent weeks, its neighbours, population and GDP. It is tested on the last 25 weeks
   (rolling origin: refit every week, never sees the future) against three simple baselines.
-- Result on two years: **beats all three baselines on all three measures** (sign test
+  Result on two years: **beats all three baselines on all three measures** (sign test
   p < 0.001). The gain is modest: last week's value carries most of the signal.
+- **M2** (`scripts/train_m2.py`): early warning. Will next week be a *spike*, far above the
+  place's own past (z >= 3 using earlier weeks only)? Scored by average precision and by how
+  many of each week's top-10 alarms are real. Result: all methods catch spikes 6 to 9 times
+  better than chance (about 1 in 5 protest alarms is real), but the trees **do not beat** the
+  simple rule "it was already rising last week". Early warning here is mostly momentum.
+- **Forward test on 2026** (`scripts/forward_test_2026.py`): both models frozen on 31 Dec 2025
+  and scored on 47 weeks of 2026 that they never saw (2026 downloaded on 9 Dec 2026, kept in
+  `data/extension_2026/`, not mixed into the two-year results). M1 still beats every baseline
+  on all three measures (conflict and cooperation p < 1e-11, protest p = 0.046); M2's ranking
+  is unchanged. The strongest evidence the results are not an accident of the slice.
 - **Near-duplicates:** 13.0% of records are the same event reported again (up to 23.5% for
   Ukraine, 5.2% for Ghana). Heavily covered crises are over-counted.
 - **Attention atlas:** coverage per person compared with similar countries.
@@ -164,7 +177,7 @@ Times on this laptop: silver 42.6 min, gold 13.3 min, about an hour in total.
 
 | V | Here |
 | --- | --- |
-| Volume | 86 M rows, ~30 GB text: moderate, fits one disk, not one RAM (7 GB) |
+| Volume | 86 M rows, ~30 GB text: moderate, fits one disk, not one RAM (7 GB); +32.6 M kept events for 2026 |
 | Velocity | new GDELT file every 15 minutes → Kafka → streaming |
 | Variety | events + URLs + country context (population, GDP, borders) |
 | Veracity | duplicates and coverage bias measured, three engines agree |
@@ -172,7 +185,10 @@ Times on this laptop: silver 42.6 min, gold 13.3 min, about an hour in total.
 
 On one laptop, MapReduce (4.8 min), Spark (5.0 min) and pandas (6.6 min) take about the same
 time for the same count: all are limited by unzipping and parsing text. The point of the
-stack is that the **same code scales out** to more machines and that the 82.7 M-row event
+stack is that the **same code scales out** to more machines. Measured (`reports/scaling.md`):
+runtime grows in a straight line with data, about 60 s per GB of gzip from 1 to 24 months;
+1, 2, 4 cores give 1.00x, 1.39x, 1.57x; plain files are about 11% faster than HDFS on one
+machine. The other reason is that the 82.7 M-row event
 table does **not fit in memory**, so pandas cannot deduplicate across files. Say this openly;
 it is a strength to understand your own benchmark.
 

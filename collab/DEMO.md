@@ -105,14 +105,17 @@ Show one table from `reports/findings.md` (highest protest share).
 ## 5. Kafka → Spark Structured Streaming → Cassandra (2 min, live)
 
 ```bash
-# done the day before: python scripts/kafka_replay.py --days 20240401 20240402
+# already in the topic (9 Dec): 8 days, 7-14 Jul 2025, 960,005 rows. To redo it:
+# python scripts/kafka_replay.py --days 20250707 20250708 20250709 20250710 20250711 20250712 20250713 20250714
 kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic gdelt.events
 python scripts/run_stream.py               # reads the topic, upserts running counts into Cassandra
 cqlsh -e "SELECT date, total_events, protest FROM gdelt.country_day_stream WHERE country='KE' LIMIT 5;"
 ```
 
-Say: the streamed counts for complete days **match the batch table exactly**
-(`data/processed/stream_check.json`), and the stream now drops repeated event IDs, so sending
+Say: 960,005 rows, 10 micro-batches, 34 s. GDELT reports events up to 7 days late, so a day is
+complete only when its next 7 files have arrived: **7 July 2025 was complete, and 223 places x 4
+counts match the batch table exactly (0 cells differ)**; later days are still waiting for late
+reports, as in a real stream (`data/processed/stream_check.json`). The stream now drops repeated event IDs, so sending
 the same file twice does not double count (tested in `tests/test_spark.py`).
 
 If the network allows, the real live feed (GDELT 2.0, a new file every 15 minutes):
@@ -123,7 +126,8 @@ python scripts/run_stream.py --live        # keeps running; one micro-batch a mi
 ```
 
 Cassandra design in one sentence: partition key = place, clustering key = date, because the
-interface asks "every day of one place"; measured read latency median 2.2 ms, p95 3.7 ms.
+interface asks "every day of one place"; all 158,144 place-days of 2 years loaded in 20 s; reading one place (730 days) takes a median
+4.7 ms, p95 8.0 ms.
 
 ## 6. The interface (3 min, the payoff)
 
@@ -137,18 +141,28 @@ interface asks "every day of one place"; measured read latency median 2.2 ms, p9
    Sub-Saharan African country; DR Congo gets 0.08× (`reports/attention.md`).
 5. Scroll to the bottom: the limits, in plain sentences.
 
-## 7. Model and honesty (1 min)
+## 7. Models and honesty (2 min)
 
-`reports/m1_model.md`: a gradient-boosted model vs three simple baselines, rolling origin.
-On 6 months it did not beat "the place's own usual level"; **on 2 years it beats all three
-baselines on all three measures** (sign test p < 0.001). Say both: more history is what made
-the model worth having, and the gain is modest because last week's value carries most signal.
+Open http://localhost:8000/pipeline, step 9, then "Does it scale?".
+
+- **M1** (`reports/m1_model.md`): gradient-boosted trees vs three simple baselines, rolling origin.
+  On 6 months it did not beat "the place's own usual level"; **on 2 years it beats all three
+  baselines on all three measures** (sign test p < 0.001).
+- **Forward test** (`reports/forward_test_2026.md`): frozen at 31 Dec 2025 and scored on 47 weeks
+  of 2026 it never saw: **still beats every baseline** (conflict, cooperation p < 1e-11; protest
+  p = 0.046). This is the strongest evidence in the project.
+- **M2 early warning** (`reports/m2_warning.md`): spikes are caught 6 to 9 times better than
+  chance (about 1 in 5 protest alarms is real), but the trees do not beat the rule "it was
+  already rising last week". Say it as a finding: warning signs in news counts are momentum.
+- **Scaling** (`reports/scaling.md`): runtime grows in a straight line, about 60 s per GB; 4 cores
+  give 1.57x; plain files beat HDFS by about 11% on one machine, which is why HDFS is about
+  many machines, not speed on one.
 
 ## 8. Close (30 s)
 
 What we would do next = `collab/PLAN.md` phases 2 to 5: real-time feed with alerts,
-scaling experiment, a 3-node cluster with a node failure demo, an early-warning classifier
-validated against ACLED.
+a 3-node cluster with a node failure demo, and validating the early-warning alarms against
+ACLED (verified unrest data) instead of GDELT's own reporting.
 
 ---
 
@@ -157,7 +171,9 @@ validated against ACLED.
 | Question | Short answer |
 | --- | --- |
 | Why both MapReduce and Spark? | Same count two ways is the correctness check (0 of 22,632 keys differ); MapReduce shows the shuffle explicitly; Spark does the multi-table pipeline in one job with far less code. |
-| Why is Spark not faster? | One machine, one 30 GB scan: all three engines are bound by gunzip + parsing. Spark's advantage is multi-stage work and more machines; the scaling experiment is planned to measure it. |
+| Why is Spark not faster? | One machine, one 30 GB scan: all three engines are bound by gunzip + parsing. Measured: runtime is linear in data (about 60 s/GB) and 4 cores give only 1.57x on a shared laptop; Spark's advantage is multi-stage work and more machines. |
+| Does HDFS make it faster? | No, plain files were about 11% faster on one machine (`reports/scaling.md`). HDFS is for many machines: blocks spread with copies, tasks run where the data is. |
+| Is the model real or overfitted? | Frozen at the end of 2025 and scored on 47 weeks of 2026 it never saw: it still beats every baseline. |
 | Why Cassandra, not just Parquet? | The serving query is "all days of one place": one partition read, 2 ms, and it takes the streaming upserts. Parquet is the analytical store; Cassandra the serving store. |
 | What does Kafka add over reading files? | Decouples producers from consumers; replay from any offset; the same stream job runs on a replay or on the live 15-minute GDELT 2.0 feed. |
 | Is GDELT ground truth? | No: it is news-reported, machine-coded events. About 55% field accuracy and ~20% redundancy have been measured (Hong et al. 2025); we report shares against a place's own normal, collapse near-duplicates, and state the limits on the page. |
