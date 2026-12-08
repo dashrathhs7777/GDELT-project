@@ -1,34 +1,47 @@
-# Status — 25 Nov 2026
+# Status — 9 Dec 2026 (morning report)
 
 ## Waiting on you
 
-1. ~~Download the 2-year slice~~ **Done 25 Nov** (plan 1.1): 713 of 731 days, 5.2 GB zipped, all staged as .gz.
-   The 18 missing days (14 Jun to 1 Jul 2025) are a GDELT outage, not our failure. **Next is plan 1.2:**
-   load the staged files into HDFS and rerun the pipeline. This needs your Linux/WSL setup, as on 11 Nov.
-2. **Decisions** (write answers in `INBOX.md`): final date span (proposed: 2 years) · course
-   rubric (which tools are mandatory, is a multi-node run expected?) · deadline · team size.
-3. **Push to GitHub** so CI runs (`git push`; nothing is committed yet: review `git status` first).
-4. Optional: a free ACLED account (for validation, plan 5.5) and cloud credits (plan phase 4).
+1. **Push to GitHub** (plan 1.4). GitHub still has only the initial commit; all later commits are
+   local only. Run `! gh auth login` in Claude Code (GitHub.com → HTTPS → authenticate Git →
+   browser), then ask Claude to push. Until then the SSD is the only copy.
+2. **Should 2026 join the main results?** 2026 (1 Jan to 30 Nov, 334 days) is downloaded and staged
+   in `data/extension_2026/`, kept apart on purpose: merging it changes every number in the reports,
+   pages and demo script. Used so far only for the forward test of the models. Options in `INBOX.md`.
+3. **Decisions** still open in `INBOX.md`: course rubric (mandatory tools, multi-node?), deadline,
+   team size.
+4. Optional: free ACLED account (validate the early-warning alarms, plan 5.5), cloud credits (phase 4).
 
-## What works (all on 6 months: 182 files, 23.4 M rows)
+## Done overnight (8–9 Dec)
+
+| Item | Result | Where |
+| --- | --- | --- |
+| Scaling experiment (plan 3.1, Spark part) | Linear: about 60 s per GB from 1 to 24 months; 1/2/4 cores = 1.00x/1.39x/1.57x; plain files about 11% faster than HDFS on one machine | `reports/scaling.md`, "Does it scale?" on `/pipeline` |
+| Stream on 2-year data | 8 days of Jul 2025 replayed (960,005 rows, about 16k msg/s); 10 micro-batches, 34 s; 7 Jul complete: **223 places x 4 counts, 0 cells differ** from batch | `data/processed/stream_check.json` |
+| Cassandra on 2-year data | 158,144 place-days in 20 s; one place (730 days) read in 4.7 ms median, 8.0 ms p95 | `data/processed/cassandra_check.json` |
+| M2 early-warning model (new) | Spikes caught 6–9x better than chance; trees (settings chosen on earlier weeks) do **not** beat the "already rising" alarm | `reports/m2_warning.md` |
+| More data: 2026 | 334 days, 2.1 GB zipped, 32.6 M kept events, aggregated with the pandas pipeline | `data/extension_2026/` |
+| Forward test on 2026 | M1 frozen on 31 Dec 2025 **beats every baseline on 47 unseen weeks** (conflict/cooperation p < 1e-11, protest p = 0.046); M2 ranking unchanged | `reports/forward_test_2026.md` |
+| Outage fill attempt | GDELT 2.0 15-minute files have the same gap (about 14 Jun 18:00 to 2 Jul 06:00 UTC 2025): not recoverable | this file |
+| Interface | `/pipeline` shows scaling, stream check, both models, 2026 test; `/eda` added (raw-data EDA) | `app/` |
+| Tests | 34 pass; fixed: Spark tests failed when `stack.sh env` was sourced and HDFS was stopped | `tests/conftest.py` |
+| Docs | `docs/ARCHITECTURE.md`, `collab/DEMO.md` updated with all numbers above | |
+
+Not done from plan 3.1: MapReduce and pandas in the scaling grid, and 3 repeats per point (single
+runs only). Machine state left: HDFS, Kafka, Cassandra stopped; web server running on port 8000.
+
+## What works (two years: 713 files, 86.2 M rows)
 
 | Component | Evidence |
 | --- | --- |
-| HDFS, MapReduce (1- and 2-stage, near-duplicate mode), Spark, Hive | `reports/benchmarks.md`, `reports/findings.md`; MapReduce = Spark on 5,858 keys |
-| Kafka replay + live 15-min feed → Structured Streaming → Cassandra | replay matches batch exactly; live feed tested offline only |
-| Near-duplicates (research-backed) | 13.2% of records; 20–24% for over-covered crises vs 5–9% for e.g. Ghana, Kenya (`reports/near_duplicates.md`) |
-| Attention atlas | `reports/attention.md`; "Coverage for its size" on each place in the interface |
-| M1 model vs baselines | does not beat the place's own median on 26 weeks (`reports/m1_model.md`) |
-| Tests | 34 pass (Spark tests need Java 17+; skipped without it); `ruff` clean; CI file ready |
-
-## Changed this session
-
-Code review fixes (one source of cleaning rules for Spark, stream dedupe, safer downloads,
-API input limits, installable package), research (`RESEARCH.md`), near-duplicate analysis
-in Spark + MapReduce + pandas, GDELT 2.0 live feed, this folder, `DEMO.md`, `PLAN.md`.
-Detail: `log/2026-11-24.md`.
+| HDFS, MapReduce, Spark, Hive | `reports/benchmarks.md`, `reports/findings.md`; MapReduce = Spark on 22,632 keys |
+| Kafka replay + live 15-min feed → Structured Streaming → Cassandra | complete day matches batch exactly (above) |
+| Near-duplicates | 13.0% of records (`reports/near_duplicates.md`) |
+| Attention atlas | `reports/attention.md` |
+| M1, M2, forward test | above |
+| Interface | `/` findings, `/eda` raw data, `/pipeline` how it works |
 
 ## Next (Claude, unless you redirect in INBOX)
 
-Plan 3.1 (scaling-experiment harness), then 2.2 (live alerts), then 5.1 (distinct-events
-toggle in the interface).
+Push once logged in; then plan 2.2 (live alerts), using M2's finding that the useful alarm is
+"rising last week", and 5.1 (distinct-events toggle).

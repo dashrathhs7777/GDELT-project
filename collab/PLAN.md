@@ -26,7 +26,7 @@ keeping one clear story: *where did the world depart from its own normal, and ca
 | # | Action | Owner | Done when |
 | --- | --- | --- | --- |
 | 1.1 | ~~Download 2024-01-01 to 2025-12-31~~ **done 25 Nov**: 713 of 731 days (GDELT outage 14 Jun to 1 Jul 2025), 5.2 GB, staged. Rerun `scripts/download_2years.bat` anytime: it fetches only what is missing | You | done |
-| 1.2 | `python scripts/stage.py`, put into HDFS, rerun `run_pipeline.py`, `build_analytics.py`, `train_m1.py`, `near_duplicates.py` | You (Claude can drive it if you paste output) | `reports/` regenerated on 104 weeks |
+| 1.2 | `python scripts/stage.py`, put into HDFS, rerun `run_pipeline.py`, `build_analytics.py`, `train_m1.py`, `near_duplicates.py` | You (Claude can drive it if you paste output) | **done 3 Dec**: `reports/` regenerated on 104 weeks |
 | 1.3 | Answer the open decisions in `STATUS.md` (span, rubric, deadline, team size) | You | written in `INBOX.md` |
 | 1.4 | Push to GitHub so CI runs | You | green tick on the repo |
 
@@ -45,8 +45,8 @@ Why: research shows the 15-minute GDELT 2.0 feed is what Kafka is for in this do
 
 | # | Action | Owner |
 | --- | --- | --- |
-| 3.1 | `scripts/scaling.py`: run the same count on 1, 3, 6, 12, 24 months × 1, 2, 4 cores, for MapReduce, Spark, pandas; 3 repeats each; write `reports/scaling.md` with a runtime chart | Claude |
-| 3.2 | Run it overnight on the 2-year slice | You |
+| 3.1 | `scripts/scaling.py`: run the same count on 1, 3, 6, 12, 24 months × 1, 2, 4 cores, for MapReduce, Spark, pandas; 3 repeats each; write `reports/scaling.md` with a runtime chart. **Spark part done 9 Dec** (`scripts/scaling_experiment.py`, single runs); MapReduce/pandas and repeats still open | Claude |
+| 3.2 | Run it overnight on the 2-year slice (**done 9 Dec** for Spark) | You |
 | 3.3 | Interpret: where Spark overtakes, where pandas runs out of memory (it cannot dedupe across files) | Claude |
 
 This is the single most valuable addition for the report: it turns "the engines agree" into
