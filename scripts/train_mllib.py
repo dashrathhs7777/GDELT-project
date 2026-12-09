@@ -9,7 +9,7 @@ Needs HDFS running (scripts/stack.sh hdfs-start) and `source scripts/stack.sh en
 Steps: Spark reads /gdelt/gold/country_day from HDFS and builds the weekly table (checked against
 data/processed/country_week.parquet), the feature panel is written to HDFS /gdelt/ml/panel, MLlib
 pipelines train from it, predictions go to /gdelt/ml/predictions/<task>, final models to
-/gdelt/models/<task>_gbt_<measure>. Results: data/processed/mllib_eval.json, reports/mllib.md.
+/gdelt/models/<task>_gbt_<measure>. Results: data/processed/mllib_eval.json, docs/results/mllib.md.
 """
 import argparse
 import json
@@ -136,6 +136,6 @@ if __name__ == "__main__":
     name = "mllib_eval.json" if full else "mllib_eval_partial.json"
     (PROC / name).write_text(json.dumps(out, indent=1, default=str))
     if full:
-        (ROOT / "reports" / "mllib.md").write_text(report(out))
+        (ROOT / "docs" / "results" / "mllib.md").write_text(report(out))
     print(json.dumps(timings), "->", name)
     spark.stop()

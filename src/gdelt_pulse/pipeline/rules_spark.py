@@ -26,7 +26,7 @@ def has_place_and_date(date: Column, country: Column) -> Column:
 
 
 def reported_in_time(date: Column, added: Column) -> Column:
-    """Drop late-reported old events (decision of 2026-11-06 in conversations/DECISIONS.md)."""
+    """Drop late-reported old events (decision of 2026-11-06 in docs/project/decision-log.md)."""
     return F.datediff(added, date) <= MAX_LAG_DAYS
 
 

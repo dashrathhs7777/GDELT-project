@@ -1,0 +1,19 @@
+flowchart TB
+    subgraph LAPTOP[Laptop: 7 GB RAM, one NVMe SSD]
+        subgraph NTFS[Windows partition NTFS: project data 15 GB]
+            RAW[data/raw 5.2 GB]
+            STG[data/staged 5.4 GB]
+            EXT[data/extension_2026 4.1 GB]
+            PROC[data/processed 46 MB]
+        end
+        subgraph EXT4[Ubuntu partition ext4]
+            REPO[~/dev/gdelt-pulse<br/>code + docs, git]
+            subgraph GP[~/.local/share/gdelt-pulse 16 GB]
+                HD[hdfs-data 13 GB<br/>blk_* files]
+                ENG[hadoop, jdk, kafka,<br/>cassandra, venv 3 GB]
+            end
+        end
+    end
+    GH[(GitHub<br/>dashrathhs7777/GDELT-project)]
+    STG -->|hdfs dfs -put| HD
+    REPO -.git push.-> GH

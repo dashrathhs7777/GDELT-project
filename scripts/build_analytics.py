@@ -26,6 +26,6 @@ if __name__ == "__main__":
     else:
         at.to_parquet(out / "country_context.parquet", index=False)
         first, last = str(w["week"].min().date()), str(w["week"].max().date())
-        (out.parents[1] / "reports" / "attention.md").write_text(
+        (out.parents[1] / "docs" / "results" / "attention.md").write_text(
             attention.report(at, w["week"].nunique(), first, last))
-        print(f"attention atlas: {len(at)} places -> reports/attention.md")
+        print(f"attention atlas: {len(at)} places -> docs/results/attention.md")

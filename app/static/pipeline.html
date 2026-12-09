@@ -272,7 +272,7 @@ const STEPS = [
     k: "6 · Query", title: "Hive: SQL over the results", nodes: ["gold", "hive"],
     what: "Hive registers the gold Parquet files as tables (external tables: Hive knows where the files are but does not copy them). Questions are then asked in ordinary SQL, for example which places had the highest share of protest events.",
     why: "Analysts know SQL. Hive puts a SQL table catalogue over files in HDFS, so no data moves.",
-    facts: d => [["Tables registered", "5 gold tables"], ["Catalogue", "Hive metastore (Derby)"], ["Answers", "reports/findings.md"]],
+    facts: d => [["Tables registered", "5 gold tables"], ["Catalogue", "Hive metastore (Derby)"], ["Answers", "docs/results/findings.md"]],
     cmd: "python scripts/hive_tables.py",
     ask: ["What is an external table?", "A table definition that points at existing files. Dropping the table leaves the data in place."],
   },
@@ -299,7 +299,7 @@ const STEPS = [
     facts: d => [
       ...(d.fw?.m1 || []).map(m => [`M1 on 2026, ${m.measure}: error vs best baseline`, `${m.mae_pp.gbm.toFixed(2)} vs ${m.mae_pp[m.best_baseline].toFixed(2)} pp${m.beats_all_baselines ? " ✓" : ""}`]),
       ...(d.m2 || []).map(m => [`M2 ${m.measure}: precision of top-10 alarms`, `${Math.round(m.precision_top10.gbm * 100)}% (simple alarm ${Math.round(m.precision_top10.rising * 100)}%, chance ${(m.base_rate * 100).toFixed(1)}%)`])],
-    cmd: "python scripts/train_m1.py && python scripts/train_m2.py\npython scripts/forward_test_2026.py\ncat reports/forward_test_2026.md",
+    cmd: "python scripts/train_m1.py && python scripts/train_m2.py\npython scripts/forward_test_2026.py\ncat docs/results/forward_test_2026.md",
     ask: ["Do the models work?", "M1 beats every simple baseline, also on 2026 data it never saw, but the gain is modest. M2 catches spikes 6 to 9 times better than chance, yet no better than the simple rule 'it was already rising last week': warning signs are mostly momentum."],
   },
 ];

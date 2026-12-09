@@ -14,7 +14,7 @@ The classical characterization of big data uses volume, velocity, variety and ve
 
 | Dimension | Manifestation in GDELT 1.0 | Consequence for design |
 | --- | --- | --- |
-| Volume | The archive accumulates one file per day, each containing every event extracted that day. The total across years is large; the actual row count and size of the chosen slice are measured for the working slice at 182 daily files, 1.5 GB zipped (9.2 GB as text) and 23,395,578 rows for 1 January to 30 June 2024 (`reports/benchmarks.md`). | Storage and processing must scale horizontally; HDFS and distributed engines are used instead of a single file system. |
+| Volume | The archive accumulates one file per day, each containing every event extracted that day. The total across years is large; the actual row count and size of the chosen slice are measured for the working slice at 182 daily files, 1.5 GB zipped (9.2 GB as text) and 23,395,578 rows for 1 January to 30 June 2024 (`docs/results/benchmarks.md`). | Storage and processing must scale horizontally; HDFS and distributed engines are used instead of a single file system. |
 | Velocity | New files appear daily in version 1 (and every 15 minutes in version 2, which this project does not use). A news-driven source is naturally a stream. | A replay of days as a stream (Kafka and Spark Structured Streaming) demonstrates incremental ingestion alongside batch processing. |
 | Variety | Tab-separated text with about 58 columns, mixed types, coded categorical fields (CAMEO, country codes), free-form fields, and many empty values. | An explicit schema, documented column selection and a columnar storage format are needed. |
 | Veracity | Events are machine-extracted from news; duplicates, geocoding errors and strong dependence on media attention are known. A rise in counts can reflect more reporting, not more events. | Deduplication, quality counts and normalization by total event volume are mandatory requirements. |
@@ -23,7 +23,7 @@ The classical characterization of big data uses volume, velocity, variety and ve
 
 A single-machine pandas workflow is adequate for a pilot of a few days and is in fact used for the baseline module. It becomes unsuitable as the slice grows, for four reasons.
 
-1. **Memory.** Pandas materializes a table in memory, typically with an overhead that is a multiple of the on-disk size of the text. A multi-year event-level slice is expected to exceed the memory of a student laptop; on the 7 GB development laptop the half-year event table (22.4 million kept rows, with source URLs) already does not fit, which is why the pandas oracle works file by file and cannot deduplicate across files (`reports/benchmarks.md`).
+1. **Memory.** Pandas materializes a table in memory, typically with an overhead that is a multiple of the on-disk size of the text. A multi-year event-level slice is expected to exceed the memory of a student laptop; on the 7 GB development laptop the half-year event table (22.4 million kept rows, with source URLs) already does not fit, which is why the pandas oracle works file by file and cannot deduplicate across files (`docs/results/benchmarks.md`).
 2. **Single-threaded execution and I/O.** Parsing hundreds or thousands of small daily files serially wastes available cores and disk bandwidth. Distributed engines read file blocks in parallel and process partitions concurrently.
 3. **No fault tolerance or data locality.** A failure in a long single-process job loses all progress. HDFS replicates blocks, and MapReduce (Dean & Ghemawat, 2004) and Spark (Zaharia et al., 2012) re-execute failed tasks from stored or lineage-recoverable data.
 4. **Reproducibility of scaling claims.** The course requires evidence of how processing behaves as input grows. This evidence can only be produced by a system whose parallelism and partitioning can be varied and measured.
@@ -36,7 +36,7 @@ The following figures are planning **estimates**, not measurements, and will be 
 | --- | --- |
 | Rows per daily file | Order of 10^5 (estimate; to be measured) |
 | Raw size per daily file | Order of tens of megabytes uncompressed (estimate; to be measured) |
-| Date span of final slice | Working slice: 1 January to 30 June 2024 (182 files). Proposed final span: 1 January 2024 to 31 December 2025 (`docs/PROPOSAL.md`), fetched with `scripts/pilot_download.py --start 2024-01-01 --end 2025-12-31` |
+| Date span of final slice | Working slice: 1 January to 30 June 2024 (182 files). Proposed final span: 1 January 2024 to 31 December 2025 (`docs/explanation/proposal.md`), fetched with `scripts/pilot_download.py --start 2024-01-01 --end 2025-12-31` |
 | Total rows, compressed and processed size | Working slice: 23,395,578 raw rows, 22,399,030 kept after cleaning; 1.5 GB zipped, 9.2 GB as text; gold tables a few MB of Parquet |
 | Cluster | Single host running containers; a pseudo-distributed deployment, not a production cluster |
 
@@ -44,7 +44,7 @@ An honest limitation follows from the last row. Because the deployment is contai
 
 ## 2. Requirements
 
-Requirements are derived from the project brief (`BRAINSTORM.md`), the success criteria stated there, and the tool decisions recorded in `conversations/DECISIONS.md`. Identifiers are used for traceability in Section 5.
+Requirements are derived from the project brief (`docs/project/history/BRAINSTORM.md`), the success criteria stated there, and the tool decisions recorded in `docs/project/decision-log.md`. Identifiers are used for traceability in Section 5.
 
 ### 2.1 Functional requirements
 

@@ -1,0 +1,11 @@
+flowchart LR
+    P[(Feature panel<br/>101 places x 104 weeks)] --> R{For each of the<br/>last 25 weeks t}
+    R --> TR[Fit on weeks before t]
+    TR --> PR[Predict week t]
+    PR --> R
+    PR --> CMP[Compare with baselines:<br/>last week, 4-week mean, own median]
+    CMP --> ST[Sign test + MAE / average precision]
+    ST --> RES[docs/results/m1_model.md<br/>m2_warning.md, mllib.md]
+    P --> FZ[Fit once on 2024-2025<br/>freeze at 2026-01-05]
+    FZ --> FW[Score 47 weeks of 2026]
+    FW --> RES2[docs/results/forward_test_2026.md]

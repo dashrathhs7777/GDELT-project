@@ -4,7 +4,7 @@ Uses Spark's built-in Hive support with an embedded Derby metastore (kept under 
 so table definitions persist between sessions and any HiveQL client pointed at the same
 metastore sees them. Data stays where Spark wrote it: the tables are EXTERNAL.
 
-Run: python scripts/hive_tables.py [warehouse URI]     writes reports/findings.md
+Run: python scripts/hive_tables.py [warehouse URI]     writes docs/results/findings.md
 """
 import os
 import sys
@@ -75,5 +75,5 @@ if __name__ == "__main__":
         out += [f"## {title}", "", "```sql", "\n".join(l[8:] if l.startswith("        ") else l for l in q.strip("\n").splitlines()), "```", "",
                 df.to_markdown(index=False), "", f"*{time.time() - t:.1f} s*", ""]
         print(title, f"{time.time() - t:.1f}s")
-    (ROOT / "reports" / "findings.md").write_text("\n".join(out), encoding="utf-8")
+    (ROOT / "docs" / "results" / "findings.md").write_text("\n".join(out), encoding="utf-8")
     spark.stop()

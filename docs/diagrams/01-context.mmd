@@ -1,0 +1,13 @@
+C4Context
+    title System context: Civilization Pulse
+    Person(viewer, "Viewer", "Teacher, examiner or analyst reading the findings")
+    Person(operator, "Operator", "Runs the pipeline on the laptop")
+    System(pulse, "Civilization Pulse", "Batch + streaming analytics of world news events; web interface")
+    System_Ext(gdelt1, "GDELT 1.0", "One events file per day (zip, 58 columns)")
+    System_Ext(gdelt2, "GDELT 2.0", "New events file every 15 minutes")
+    System_Ext(wb, "World Bank / ISO mirrors", "Population, GDP per capita, country codes, borders")
+    Rel(gdelt1, pulse, "Daily files", "HTTPS")
+    Rel(gdelt2, pulse, "15-minute files", "HTTPS")
+    Rel(wb, pulse, "Context tables", "HTTPS")
+    Rel(operator, pulse, "Starts services, runs jobs", "stack.sh, scripts/")
+    Rel(viewer, pulse, "Reads findings", "Browser :8000")

@@ -11,7 +11,7 @@ between runs. Three series:
   python scripts/scaling_experiment.py            # all series (about 40 minutes on the laptop)
   python scripts/scaling_experiment.py --one SPEC # internal: one run, prints JSON
 
-Results: data/processed/scaling.json, reports/scaling.md.
+Results: data/processed/scaling.json, docs/results/scaling.md.
 Needs HDFS running and staged files linked at $GP_HOME/staged (no space in the path).
 """
 from __future__ import annotations
@@ -162,8 +162,8 @@ def report(runs: list[dict]) -> None:
           "localhost) and no speed. Its value is spreading blocks over many machines with copies, which one "
           "laptop cannot show. Caveat: the plain files are on the NTFS partition and the HDFS blocks on the "
           "encrypted ext4 partition of the same SSD, so part of the gap is the two file systems.", ""]
-    (ROOT / "reports" / "scaling.md").write_text("\n".join(L))
-    print("wrote reports/scaling.md")
+    (ROOT / "docs" / "results" / "scaling.md").write_text("\n".join(L))
+    print("wrote docs/results/scaling.md")
 
 
 if __name__ == "__main__":

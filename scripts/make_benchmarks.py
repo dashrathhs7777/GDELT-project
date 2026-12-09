@@ -1,4 +1,4 @@
-"""Collect the measured runs into reports/benchmarks.md and data/processed/benchmarks.json.
+"""Collect the measured runs into docs/results/benchmarks.md and data/processed/benchmarks.json.
 
 Reads only files written by real runs (quality.json, engine_check.json, timings.json, ...).
 A run that has not happened is left out, never filled in.
@@ -59,7 +59,7 @@ if __name__ == "__main__":
     md += ["- The case for Spark and HDFS here is what pandas cannot do (the full event table does not fit "
            "in 7 GB of memory, so pandas has to work file by file and cannot deduplicate across files) and "
            "how each behaves as data and machines are added, which a single run does not measure. See "
-           "docs/PROPOSAL.md, section 2.1."]
+           "docs/explanation/proposal.md, section 2.1."]
     if q:
         md.append(f"- Spark's long step ({q['seconds']['silver']:.0f} s) is the only one that shuffles and "
                   f"writes all {q['kept'] / 1e6:.1f} million kept rows (with URLs) as Parquet.")
@@ -90,6 +90,6 @@ if __name__ == "__main__":
         md += [f"| {d} | {v['stream']:,} | {v['batch']:,} |" for d, v in st["check"]["days"].items()] + [""]
         if st.get("note"):
             md += [st["note"], ""]
-    (ROOT / "reports" / "benchmarks.md").write_text("\n".join(md), encoding="utf-8")
+    (ROOT / "docs" / "results" / "benchmarks.md").write_text("\n".join(md), encoding="utf-8")
     (P / "benchmarks.json").write_text(json.dumps(rows, indent=1))
     print("\n".join(md))

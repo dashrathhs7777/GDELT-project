@@ -1,0 +1,16 @@
+flowchart TD
+    A[713 daily zips<br/>data/raw 5.2 GB] -->|stage.py| B[713 gzip files<br/>data/staged 5.4 GB]
+    B -->|hdfs dfs -put| C[(HDFS /gdelt/raw)]
+    C --> D{Cleaning rules<br/>schema.py}
+    D -->|86,241,542 raw rows| E[Drop repeated event IDs<br/>86,241,542]
+    E --> F[Keep rows with place + valid date<br/>83,887,870]
+    F --> G[Keep reported within 7 days<br/>82,734,220]
+    G --> S[(Silver: events Parquet<br/>by month)]
+    S --> GD[(Gold: country_day 158,144 rows<br/>country_month, dyad_month,<br/>root_month, top_events)]
+    C --> MR[MapReduce: map, combine, shuffle, reduce<br/>22,632 keys]
+    MR --> CHK{verify_engines.py}
+    GD --> CHK
+    CHK -->|0 keys differ| OK([Engines agree])
+    GD --> W[Weekly table + robust z]
+    W --> UI[Interface]
+    W --> M[M1 / M2 models]

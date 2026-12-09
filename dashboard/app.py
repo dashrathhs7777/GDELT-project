@@ -11,7 +11,7 @@ import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "processed" / "country_day.parquet"
-BENCH = ROOT / "reports" / "benchmarks.md"
+BENCH = ROOT / "docs" / "results" / "benchmarks.md"
 MANIFEST = ROOT / "data" / "raw" / "manifest.csv"
 
 # GDELT uses FIPS 10-4 country codes (not ISO). Partial name map; unknown codes show as-is.
@@ -134,7 +134,7 @@ with tab_pipe:
     st.subheader("Pipeline status")
     st.markdown("`raw GDELT zips → (HDFS) → MapReduce / Spark → Parquet → Hive → Cassandra → this dashboard`")
     st.info("Currently fed by the local pandas fallback. HDFS, Spark, Hive, Kafka and Cassandra stages are being added; "
-            "see `TASKS.md`.")
+            "see `docs/project/history/TASKS.md`.")
     if MANIFEST.exists():
         m = pd.read_csv(MANIFEST)
         st.write(f"**Raw files:** {len(m)}  |  **Compressed:** {m['bytes'].sum() / 1e6:.1f} MB")

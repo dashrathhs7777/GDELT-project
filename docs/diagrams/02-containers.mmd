@@ -1,0 +1,41 @@
+flowchart LR
+    subgraph SRC[Sources]
+        G1[GDELT 1.0<br/>daily zip]
+        G2[GDELT 2.0<br/>15-min feed]
+    end
+    subgraph ING[Ingest - Python]
+        DL[pilot_download.py<br/>CRC check + manifest]
+        ST[stage.py<br/>zip to gzip]
+        LIVE[gdelt_live.py<br/>poller]
+        RP[kafka_replay.py]
+    end
+    subgraph BATCH[Batch layer]
+        HDFS[(HDFS<br/>/gdelt/raw silver gold)]
+        MR[MapReduce<br/>Hadoop Streaming]
+        SP[Spark batch<br/>run_pipeline.py]
+        HIVE[Hive metastore<br/>external tables]
+        ML[Spark MLlib<br/>train_mllib.py]
+    end
+    subgraph SPEED[Speed layer]
+        K[[Kafka<br/>topic gdelt.events]]
+        SS[Spark Structured<br/>Streaming]
+    end
+    subgraph SERVE[Serving layer]
+        C[(Cassandra<br/>gdelt.country_day*)]
+        PQ[(Gold Parquet copy<br/>data/processed)]
+        API[FastAPI + DuckDB<br/>app/server.py]
+    end
+    V([Browser])
+    G1 --> DL --> ST --> HDFS
+    HDFS --> MR -->|counts| HDFS
+    HDFS --> SP -->|silver, gold| HDFS
+    HDFS --> HIVE
+    HDFS --> ML -->|models, predictions| HDFS
+    SP --> PQ
+    ST --> RP --> K
+    G2 --> LIVE --> K
+    K --> SS --> C
+    PQ --> C
+    PQ --> API
+    C -.status.-> API
+    API --> V

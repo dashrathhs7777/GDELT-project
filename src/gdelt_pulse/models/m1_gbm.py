@@ -1,9 +1,9 @@
-"""M1 (docs/PROPOSAL.md): gradient-boosted trees on a country-week panel, rolling-origin evaluation.
+"""M1 (docs/explanation/proposal.md): gradient-boosted trees on a country-week panel, rolling-origin evaluation.
 
 Question: does anything beat "same as last week" for next week's share of protest / conflict /
 cooperation in a place?
 
-Rules (shared evaluation rules in docs/PROPOSAL.md section 4):
+Rules (shared evaluation rules in docs/explanation/proposal.md section 4):
 - Target: a place's share of <measure> events in week t+1. Only weeks with at least
   MIN_WEEK_EVENTS events are targets (smaller shares are sampling noise).
 - Rolling origin: for every test week t, fit on all rows whose target week is before t, predict t,

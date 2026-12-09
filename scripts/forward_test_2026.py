@@ -9,7 +9,7 @@ Needs data/extension_2026/country_day_2026.parquet (2026 aggregated with the pan
 matches Spark exactly on the two-year slice). The two-year results are not changed.
 
   python scripts/forward_test_2026.py
-Writes data/processed/forward_2026.json and reports/forward_test_2026.md.
+Writes data/processed/forward_2026.json and docs/results/forward_test_2026.md.
 """
 import json
 import sys
@@ -129,7 +129,7 @@ if __name__ == "__main__":
     tw = sorted(w.loc[w["week"] >= CUT, "week"].unique())
     span = f"{len(tw)} weeks, {pd.Timestamp(tw[0]).date()} to {pd.Timestamp(tw[-1]).date()}"
     (ROOT / "data" / "processed" / "forward_2026.json").write_text(json.dumps({"span": span, "m1": m1, "m2": m2}, indent=1))
-    (ROOT / "reports" / "forward_test_2026.md").write_text(report(m1, m2, span))
+    (ROOT / "docs" / "results" / "forward_test_2026.md").write_text(report(m1, m2, span))
     for r in m1:
         print("M1", r["measure"], {k: round(v, 2) for k, v in r["mae_pp"].items()}, r["beats_all_baselines"])
     for r in m2:

@@ -41,7 +41,7 @@ assert len(ALL_COLUMNS) == 58 and all(ALL_COLUMNS[i] == n for i, n in USED.items
 
 # Daily files contain late-reported events whose SQLDATE is far in the past (seen in the pilot:
 # dates back to 2014). Keep only events with DATEADDED - SQLDATE <= MAX_LAG_DAYS. Decision logged
-# in conversations/DECISIONS.md; must be identical in Spark, MapReduce and local code.
+# in docs/project/decision-log.md; must be identical in Spark, MapReduce and local code.
 MAX_LAG_DAYS = 7
 
 # Project event groups (CAMEO root codes): 14 = protest, 15-20 = conflict/force, 03-08 = cooperation

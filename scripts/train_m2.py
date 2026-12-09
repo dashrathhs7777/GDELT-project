@@ -2,7 +2,7 @@
 
   python scripts/train_m2.py            # uses data/processed/country_week.parquet
 
-Writes data/processed/m2_eval.json, data/processed/m2_predictions.parquet and reports/m2_warning.md.
+Writes data/processed/m2_eval.json, data/processed/m2_predictions.parquet and docs/results/m2_warning.md.
 """
 import json
 import sys
@@ -83,5 +83,5 @@ if __name__ == "__main__":
     out = ROOT / "data" / "processed"
     (out / "m2_eval.json").write_text(json.dumps(res, indent=1))
     pd.concat(preds, ignore_index=True).to_parquet(out / "m2_predictions.parquet", index=False)
-    (ROOT / "reports" / "m2_warning.md").write_text(report(res, secs))
+    (ROOT / "docs" / "results" / "m2_warning.md").write_text(report(res, secs))
     print(f"done in {secs:.0f} s")
