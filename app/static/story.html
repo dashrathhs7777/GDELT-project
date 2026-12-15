@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protest Landscape · Civilization Pulse</title>
+<meta name="description" content="Two years of GDELT news events drawn as a landscape: one ridge per place, a peak for every week protest reporting rose far above that place's own past.">
+<meta property="og:image" content="/static/story/ridges.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2315191e'/%3E%3Cpath d='M2 11 L5 8 L7 9.5 L9 4 L11 9 L14 7' fill='none' stroke='%23e8593f' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preload" href="/static/fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/vendor/jetbrains-mono-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<script type="importmap">{ "imports": { "three": "/static/vendor/three.module.min.js" } }</script>
+<style>
+@font-face { font-family: "Archivo"; src: url("/static/fonts/archivo-latin-var.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: "Mono"; src: url("/static/vendor/jetbrains-mono-latin-var.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --night: #15191e;
+  --dusk: #262c33;
+  --horizon: #5b646d;
+  --snow: #eef1f3;
+  --snow-2: #b9c1c7;
+  --snow-3: #808a92;
+  --ember: #ef6a4f;
+  --ember-2: #b8412e;
+  --line: rgba(238, 241, 243, 0.22);
+  --mono: "Mono", ui-monospace, Menlo, monospace;
+  --sans: "Archivo", system-ui, sans-serif;
+  --pad: clamp(16px, 3.4vw, 48px);
+}
+* { box-sizing: border-box; }
+html { background: var(--night); }
+body {
+  margin: 0; color: var(--snow); background: var(--night);
+  font: 400 16px/1.5 var(--sans); font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased; overflow-x: hidden;
+}
+h1, h2, h3, p, ol, ul, figure { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; }
+
+/* ---------- the fixed world: sky, 3D terrain, grain ---------- */
+.sky { position: fixed; inset: 0; z-index: 0;
+  background: linear-gradient(180deg, #171b20 0%, #2b323a 46%, var(--horizon) 72%, #3a4148 100%); }
+#scene { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; display: block; }
+.fallback { position: fixed; inset: 0; z-index: 1; background: url("/static/story/ridges.png") center 60% / cover no-repeat; opacity: .75; display: none; }
+.no-webgl .fallback { display: block; }
+.shade { position: fixed; inset: 0; z-index: 2; pointer-events: none; background: var(--night); opacity: 0; }
+.vignette { position: fixed; inset: 0; z-index: 2; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 55%, transparent 55%, rgba(10, 12, 15, .55) 100%); }
+.grain { position: fixed; inset: 0; z-index: 9; pointer-events: none; background: url("/static/story/grain.png"); opacity: .5; mix-blend-mode: overlay; }
+@media (prefers-reduced-motion: no-preference) { .grain { animation: grain 1.2s steps(6) infinite; } }
+@keyframes grain { 0% { background-position: 0 0; } 33% { background-position: -37px 23px; } 66% { background-position: 29px -41px; } 100% { background-position: 0 0; } }
+
+/* ---------- HUD: corners, small monospace, always on top ---------- */
+.hud { text-shadow: 0 0 8px rgba(10, 12, 15, .8); position: fixed; z-index: 8; font: 500 12px/1.45 var(--mono); letter-spacing: .02em; color: var(--snow); pointer-events: none; }
+.hud a, .hud button { pointer-events: auto; }
+.tl { top: var(--pad); left: var(--pad); }
+.tr { top: var(--pad); right: var(--pad); text-align: right; }
+.bl { bottom: var(--pad); left: var(--pad); }
+.br { bottom: var(--pad); right: var(--pad); text-align: right; }
+.mark-word { font: 800 21px/1 var(--sans); font-stretch: 125%; letter-spacing: -.01em; text-transform: uppercase; display: block; margin-bottom: 12px; text-decoration: none; }
+.mark-word i { font-style: normal; color: var(--ember); }
+.dim { color: var(--snow-3); }
+.nav { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
+.nav a { text-decoration: none; color: var(--snow-2); padding: 2px 0; }
+.nav a:hover { color: var(--snow); }
+.nav a::before { content: "/ "; color: var(--snow-3); }
+.progress { width: 160px; height: 1px; background: var(--line); margin-top: 10px; position: relative; }
+.progress i { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--snow); }
+.readout b { font-weight: 600; color: var(--snow); }
+@media (max-width: 720px) { .tr, .br { display: none; } .mark-word { font-size: 18px; } }
+
+/* ---------- labels pinned to the terrain ---------- */
+#pins { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+#pins svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pin { position: absolute; left: 0; top: 0; font: 500 12px/1.2 var(--mono); color: var(--snow); text-shadow: 0 0 6px rgba(10, 12, 15, .9), 0 0 2px rgba(10, 12, 15, .9); white-space: nowrap; transition: opacity .35s; will-change: transform; }
+.pin::before { content: "+"; position: absolute; left: -4px; top: -8px; font-size: 14px; font-weight: 400; }
+.pin span { position: absolute; left: 10px; top: -20px; }
+.pin em { font-style: normal; color: var(--snow-3); display: none; }
+.pin.on span { color: var(--ember); }
+.pin.on em { display: inline; }
+
+/* ---------- scrolling content ---------- */
+main { position: relative; z-index: 5; overflow-x: clip; }
+section { position: relative; min-height: 100vh; padding: 0 var(--pad); }
+.wrap { max-width: 1240px; margin: 0 auto; }
+section > .wrap { width: 100%; }
+.hero, .count, .stop, .end { grid-template-columns: minmax(0, 1fr); }
+.eyebrow { font: 500 12px/1.4 var(--mono); color: var(--snow-2); letter-spacing: .04em; text-transform: uppercase; }
+.eyebrow::before { content: "////// "; color: var(--snow-3); }
+
+.hero { display: grid; align-items: start; padding-top: 19vh; }
+.hero .wrap { position: relative; }
+.hero .wrap::before { content: ""; position: absolute; inset: -12vh -30vw -8vh -12vw; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(16, 19, 23, .72), rgba(16, 19, 23, 0)); }
+.hero h1 { font: 780 clamp(40px, 7.4vw, 112px)/.92 var(--sans); font-stretch: 118%; letter-spacing: -.025em; max-width: 12ch; text-wrap: balance; }
+.hero p { font: 500 13.5px/1.6 var(--mono); color: var(--snow); max-width: 46ch; margin-top: 26px; }
+.cue { margin-top: 34px; font: 500 12px var(--mono); color: var(--snow-3); display: inline-flex; gap: 10px; align-items: center; }
+.cue i { width: 1px; height: 34px; background: linear-gradient(var(--snow), transparent); display: inline-block; }
+@media (prefers-reduced-motion: no-preference) { .cue i { animation: drip 2.2s ease-in-out infinite; transform-origin: top; } }
+@keyframes drip { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+
+.count { display: grid; align-content: center; }
+.frost { background: rgba(19, 23, 28, .62); -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); padding: 16px 20px; }
+.count .big { text-shadow: 0 2px 30px rgba(10, 12, 15, .35); }
+.count .big small { width: fit-content; text-shadow: none; }
+.count .key { max-width: 820px; }
+.big { font: 800 clamp(52px, 11vw, 168px)/.9 var(--sans); font-stretch: 112%; letter-spacing: -.035em; }
+.big small { display: block; font: 500 13px/1.5 var(--mono); letter-spacing: .02em; color: var(--snow-2); margin-top: 18px; max-width: 58ch; }
+.key { display: flex; flex-wrap: wrap; gap: 14px 32px; margin-top: 40px; font: 500 12px/1.4 var(--mono); color: var(--snow-2); }
+.key span { display: inline-flex; gap: 10px; align-items: center; }
+.key svg { flex: none; }
+
+.stop { display: grid; align-content: center; min-height: 115vh; }
+.card { width: min(440px, 100%); padding: 22px 24px 24px; border-top: 1px solid var(--snow-3);
+  background: rgba(19, 23, 28, .62); -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); }
+.stop:nth-of-type(even) .card { margin-left: auto; }
+.card .when { font: 500 12px var(--mono); color: var(--snow-2); display: flex; justify-content: space-between; }
+.card h2 { font: 760 clamp(34px, 4.4vw, 58px)/.95 var(--sans); font-stretch: 116%; letter-spacing: -.02em; margin: 14px 0 18px; }
+.figs { display: grid; grid-template-columns: repeat(3, auto); gap: 8px 22px; justify-content: start; font: 500 12px var(--mono); color: var(--snow-3); }
+.figs b { display: block; font: 700 22px/1.1 var(--sans); font-stretch: 105%; color: var(--snow); }
+.figs .hot b { color: var(--ember); }
+.quote { margin-top: 20px; font: 400 14.5px/1.45 var(--sans); color: var(--snow-2); }
+.quote a { color: var(--snow-3); font: 500 12px var(--mono); display: block; margin-top: 8px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quote a:hover { color: var(--snow); }
+.note { margin-top: 16px; padding-left: 12px; border-left: 2px solid var(--ember-2); font: 400 13.5px/1.5 var(--sans); color: var(--snow-2); }
+
+/* the dark, flat half of the page: how it was built */
+.solid { background: linear-gradient(180deg, transparent, var(--night) 22vh); padding-top: 30vh; padding-bottom: 12vh; }
+.solid + .solid { background: var(--night); padding-top: 18vh; }
+.solid, .end { scroll-margin-top: 0; }
+.hud { transition: opacity .4s; }
+body.flat .tr, body.flat .br, body.flat .tl > div { opacity: 0; }
+body.flat .tr a { pointer-events: none; }
+.cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 6vw, 96px); align-items: center; }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.h2 { font: 760 clamp(34px, 5vw, 72px)/.95 var(--sans); font-stretch: 116%; letter-spacing: -.025em; margin: 16px 0 20px; text-wrap: balance; }
+.lead { color: var(--snow-2); max-width: 52ch; }
+.stack { width: 100%; height: auto; overflow: visible; }
+.stack text { font: 500 12px var(--mono); fill: var(--snow-2); }
+.stack .t1 { font: 700 15px var(--sans); fill: var(--snow); font-stretch: 110%; }
+.bars { margin-top: 36px; display: grid; gap: 12px; font: 500 12px var(--mono); color: var(--snow-2); }
+.bars div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) 4.5em; gap: 12px; align-items: center; }
+.bars i { display: block; height: 3px; background: var(--snow-3); transform-origin: left; }
+.bars .me i { background: var(--snow); }
+.bars span:last-child { text-align: right; color: var(--snow); }
+.bars .cap { grid-template-columns: 1fr; }
+.bars .cap span { text-align: left; color: var(--snow-3); }
+
+.pairs { display: grid; gap: 0; margin-top: 10px; }
+.pairs li { display: grid; grid-template-columns: 2.2em 15em minmax(0, 1fr) 6em; gap: 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); font: 500 12px var(--mono); color: var(--snow-2); }
+.pairs li b { white-space: nowrap; font: 650 16px var(--sans); color: var(--snow); font-stretch: 105%; }
+.pairs .bar { height: 2px; background: var(--ember); transform-origin: left; }
+.pairs li span:last-child { text-align: right; color: var(--snow); }
+@media (max-width: 600px) { .pairs li { grid-template-columns: 1.6em minmax(0, 1fr) 5em; } .pairs .bar { display: none; } }
+
+.tone svg { width: 100%; height: auto; overflow: visible; margin-top: 30px; }
+.tone text { font: 500 12px var(--mono); fill: var(--snow-3); }
+.tone path.l { fill: none; stroke: var(--snow); stroke-width: 1.6; }
+.end { display: grid; align-content: center; background: var(--night); }
+.links { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); margin-top: 44px; }
+.links a { background: var(--night); padding: 22px; text-decoration: none; display: block; }
+.links a:hover { background: var(--dusk); }
+.links b { display: block; font: 700 22px var(--sans); font-stretch: 112%; }
+.links span { font: 500 12px var(--mono); color: var(--snow-3); }
+pre { font: 500 12.5px/1.7 var(--mono); color: var(--snow-2); margin: 34px 0 0; white-space: pre-wrap; }
+pre b { color: var(--snow); font-weight: 600; }
+footer { padding: 40px var(--pad); font: 500 12px var(--mono); color: var(--snow-3); background: var(--night); position: relative; z-index: 5; }
+
+[data-reveal] { opacity: 0; transform: translateY(26px); transition: opacity .9s cubic-bezier(.2, .7, .2, 1), transform .9s cubic-bezier(.2, .7, .2, 1); }
+[data-reveal].in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { [data-reveal] { opacity: 1; transform: none; transition: none; } }
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="fallback" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+<div class="shade" id="shade" aria-hidden="true"></div>
+<div id="pins" aria-hidden="true"><svg id="links"></svg></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="hud tl">
+  <a class="mark-word" href="/">Civilization<i>/</i>Pulse</a>
+  <div class="dim">// GDELT 1.0 events</div>
+  <div>2024-01-01 → 2025-12-31</div>
+</header>
+<nav class="hud tr" aria-label="Pages">
+  <div class="dim" style="margin-bottom:6px">////// Pages</div>
+  <div class="nav">
+    <a href="/">Findings</a>
+    <a href="/eda">Raw data</a>
+    <a href="/pipeline">How it works</a>
+    <a href="/live">Live</a>
+  </div>
+</nav>
+<div class="hud bl">
+  <div id="hint">Scroll to move through time.</div>
+  <div class="progress"><i id="bar"></i></div>
+</div>
+<div class="hud br readout" id="readout" aria-hidden="true"></div>
+
+<main id="main">
+  <section class="hero" data-cam='{"week":6,"row":20,"dist":46,"height":15,"side":-14}'>
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>A landscape of the news</p>
+      <h1 data-reveal>Where the world took to the streets</h1>
+      <p data-reveal>Each ridge is a place. Left to right is two years, week by week. A ridge rises when that
+        place's protest reporting climbed far above its own past, and burns where it climbed furthest.
+        Built from 82.7 million events with Hadoop, Spark and Hive.</p>
+      <div class="cue" data-reveal><i></i>Scroll</div>
+    </div>
+  </section>
+
+  <section class="count" data-cam='{"week":30,"row":18,"dist":30,"height":11,"side":-12}'>
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>The material</p>
+      <div class="big" data-reveal><span id="n-events" data-to="0">0</span>
+        <small class="frost">news-coded events, 2024 and 2025, cleaned on HDFS from <span id="n-files"></span> daily GDELT files.
+          The terrain shows the <span id="n-rows"></span> busiest of <span id="n-places"></span> places; their ridges
+          are ordered by volume, the busiest nearest.</small></div>
+      <div class="key frost" data-reveal>
+        <span><svg width="38" height="14" aria-hidden="true"><path d="M1 12 L12 11 L19 3 L26 11 L37 12" fill="none" stroke="#eef1f3" stroke-width="1.4"/></svg>height: protest reporting against the place's own past</span>
+        <span><svg width="38" height="14" aria-hidden="true"><path d="M1 12 L12 11 L19 3 L26 11 L37 12" fill="none" stroke="#ef6a4f" stroke-width="1.8"/></svg>burning: more than 6 standard deviations above usual</span>
+        <span><svg width="14" height="14" aria-hidden="true"><path d="M7 1v12M1 7h12" stroke="#eef1f3" stroke-width="1.2"/></svg>number: how many standard deviations</span>
+      </div>
+    </div>
+  </section>
+
+  <div id="stops"></div>
+
+  <section class="stop" id="gap-stop">
+    <div class="wrap">
+      <article class="card" data-reveal>
+        <div class="when"><span>A hole in the record</span><span id="gap-when"></span></div>
+        <h2>Missing weeks</h2>
+        <p class="quote">Fewer daily files reached us for these weeks, so every place looks quiet at once. The
+          terrain bridges them instead of cutting a false trench through every ridge, and the analysis treats
+          them as missing, not as calm.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="solid" data-cam='{"week":52,"row":20,"dist":58,"height":70,"side":0,"shade":0.9}'>
+    <div class="wrap cols">
+      <div>
+        <p class="eyebrow" data-reveal>How the landscape was built</p>
+        <h2 class="h2" data-reveal>Four layers, one rule set</h2>
+        <p class="lead" data-reveal>Raw daily files land on HDFS. Spark cleans them once into an event table,
+          then counts them into small gold tables. Hive puts SQL names on both, and the pages read the gold.
+          MapReduce recounts the same numbers independently, and gets the same answer.</p>
+        <div class="bars" id="bars" data-reveal></div>
+      </div>
+      <svg class="stack" id="stack" viewBox="0 0 640 620" role="img" aria-label="Data layers: raw, silver, gold, serving"></svg>
+    </div>
+  </section>
+
+  <section class="solid" data-cam='{"week":52,"row":20,"dist":58,"height":70,"side":0,"shade":1}'>
+    <div class="wrap cols">
+      <div>
+        <p class="eyebrow" data-reveal>Who acts on whom</p>
+        <h2 class="h2" data-reveal>Conflict runs in pairs</h2>
+        <p class="lead" data-reveal>Every event has a source actor and a target. Counting conflict events per
+          ordered pair, from the gold <code>dyad_month</code> table, two wars dominate both directions.
+          The bar is the share of the pair's events that were conflict.</p>
+      </div>
+      <ol class="pairs" id="pairs" data-reveal></ol>
+    </div>
+  </section>
+
+  <section class="solid tone" data-cam='{"week":52,"row":20,"dist":58,"height":70,"side":0,"shade":1}'>
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>The world's mood</p>
+      <h2 class="h2" data-reveal>Average tone, month by month</h2>
+      <p class="lead" data-reveal>GDELT scores each article's language from negative to positive. News about
+        the world is always on the negative side; what moves is how negative.</p>
+      <svg id="tone" viewBox="0 0 1000 300" role="img" aria-label="Average tone by month"></svg>
+    </div>
+  </section>
+
+  <section class="end" data-cam='{"week":52,"row":20,"dist":58,"height":70,"side":0,"shade":1}'>
+    <div class="wrap">
+      <p class="eyebrow">Keep going</p>
+      <h2 class="h2">Open the numbers</h2>
+      <div class="links">
+        <a href="/"><b>Findings</b><span>every place, every week, against its own usual</span></a>
+        <a href="/eda"><b>Raw data</b><span>one day of the raw GDELT file, column by column</span></a>
+        <a href="/pipeline"><b>How it works</b><span>HDFS, MapReduce, Spark, Hive, timings</span></a>
+        <a href="/live"><b>Live</b><span>Kafka → Spark → Cassandra, today's news</span></a>
+      </div>
+      <pre><span class="dim"># ask the same data yourself</span>
+<b>source scripts/stack.sh env</b>
+<b>python scripts/spark_sql.py</b>      <span class="dim"># Spark SQL over the Hive tables on HDFS</span>
+<b>python scripts/build_story.py</b>    <span class="dim"># rebuild this page's terrain from the gold tables</span></pre>
+    </div>
+  </section>
+</main>
+<footer>// Civilization Pulse · data: GDELT Project 1.0 event files · terrain built from data/processed/country_week.parquet</footer>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const fmt = new Intl.NumberFormat("en-GB");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const D = await (await fetch("/static/story/data.json")).json();
+const W = D.weeks.length, R = D.rows.length;
+const X = 1.25, Z = 2.1, H = 9;                      // world units: per week, per ridge, full height
+const rowZ = (r) => -6 - r * Z;
+const weekX = (w) => w * X;
+const dateFmt = (s) => new Date(s + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/* ---------------- content built from the data ---------------- */
+$("n-files").textContent = D.quality.input_files;
+$("n-rows").textContent = R;
+$("n-places").textContent = D.places;
+$("n-events").dataset.to = D.quality.kept;
+
+const NOTES = {
+  VM: "Probably a geocoding artefact: coverage of the 2024 campus protests over Gaza compared them with the Vietnam War protests, and GDELT placed some of those events in Vietnam.",
+};
+const marks = [...D.marks].sort((a, b) => a.wi - b.wi);
+$("stops").innerHTML = marks.map((m, i) => `
+  <section class="stop" data-mark="${i}">
+    <div class="wrap">
+      <article class="card" data-reveal>
+        <div class="when"><span>${String(i + 1).padStart(2, "0")} / ${String(marks.length).padStart(2, "0")}</span><span>week of ${dateFmt(m.week)}</span></div>
+        <h2>${m.name}</h2>
+        <div class="figs">
+          <div class="hot"><b>${m.z.toFixed(1)}</b>std. deviations</div>
+          <div><b>${m.share}%</b>of events: protest</div>
+          <div><b>${m.usual}%</b>its usual share</div>
+        </div>
+        ${m.headline ? `<p class="quote">“${m.headline}”${m.url ? `<a href="${m.url}" rel="noopener noreferrer" target="_blank">${new URL(m.url).hostname} · most-covered story that week ↗</a>` : ""}</p>` : ""}
+        ${NOTES[m.code] ? `<p class="note">${NOTES[m.code]}</p>` : ""}
+      </article>
+    </div>
+  </section>`).join("");
+document.querySelectorAll("[data-mark]").forEach((el) => {
+  const m = marks[+el.dataset.mark];
+  el.dataset.cam = JSON.stringify({ week: m.wi, row: m.row, dist: 17, height: 6.5, side: -7, mark: +el.dataset.mark });
+});
+const gapIdx = D.gap.map((g, i) => (g ? i : -1)).filter((i) => i >= 0 && i < W - 1);
+const gapW = gapIdx[0] ?? Math.round(W * 0.7);
+$("gap-when").textContent = gapIdx.map((i) => "week of " + dateFmt(D.weeks[i])).join(", ");
+$("gap-stop").dataset.cam = JSON.stringify({ week: gapW, row: 12, dist: 34, height: 12, side: -10 });
+
+// stack: four slabs that open as the section scrolls through
+const q = D.quality, goldRows = Object.values(q.gold_rows).reduce((a, b) => a + b, 0);
+const layers = [
+  ["Serving", "DuckDB · Cassandra · Spark SQL", "the pages, the live feed, the console"],
+  ["Gold", `5 tables · ${fmt.format(goldRows)} rows · 38 MB`, "place × day / month, actor pairs, top stories"],
+  ["Silver", `${fmt.format(q.kept)} events · 7.0 GB Parquet`, "cleaned once, partitioned by month"],
+  ["Raw", `${q.input_files} files · ${fmt.format(q.raw_rows)} rows · 5.4 GB`, "GDELT daily exports, gzip, on HDFS"],
+];
+function slab(y, w, h, fill, stroke) {
+  const x = 30, dx = w * 0.5, dy = w * 0.29;
+  return `<path d="M${x} ${y} l${dx} ${-dy} l${dx} ${dy} l${-dx} ${dy} z" fill="${fill}" stroke="${stroke}" stroke-width="1"/>
+          <path d="M${x} ${y} l${dx} ${dy} v${h} l${-dx} ${-dy} z" fill="#1d2228" stroke="${stroke}" stroke-width="1"/>
+          <path d="M${x + dx} ${y + dy} l${dx} ${-dy} v${h} l${-dx} ${dy} z" fill="#262c33" stroke="${stroke}" stroke-width="1"/>`;
+}
+$("stack").innerHTML = layers.map((l, i) => [...l, i]).reverse().map(([name, fig, what, i]) => `
+  <g class="slab" data-i="${i}">
+    ${slab(90, 270, 18, i === 1 ? "rgba(239,106,79,.16)" : "rgba(238,241,243,.07)", i === 1 ? "#ef6a4f" : "rgba(238,241,243,.5)")}
+    <line x1="306" y1="90" x2="330" y2="90" stroke="rgba(238,241,243,.4)"/>
+    <text class="t1" x="338" y="86">${name}</text>
+    <text x="338" y="104">${fig}</text>
+    <text x="338" y="120" style="fill:#808a92">${what}</text>
+  </g>`).join("");   // drawn bottom layer first, so each upper slab sits in front of the one below
+const sec = q.seconds;
+$("bars").innerHTML = `<div class="cap"><span class="dim">Same count (place × month × kind), all 82.7M events, 2 cores</span></div>` +
+  D.benchmarks.filter((b) => /same count|Count by place|one core/.test(b.task)).map((b) =>
+    `<div class="${b.engine === "Spark" ? "me" : ""}"><span>${b.engine}</span><i style="transform:scaleX(${b.seconds / 400})"></i><span>${Math.round(b.seconds)} s</span></div>`).join("") +
+  `<div class="cap"><span class="dim">Full Spark build: clean ${Math.round(sec.silver / 60)} min · aggregate ${Math.round(sec.gold / 60)} min</span></div>`;
+
+// pairs
+const actor = { ISR: "Israel", PSE: "Palestine", RUS: "Russia", UKR: "Ukraine", LBN: "Lebanon", USA: "United States", IRN: "Iran", CHN: "China", SYR: "Syria", GBR: "United Kingdom", IND: "India", PAK: "Pakistan", SDN: "Sudan", YEM: "Yemen" };
+$("pairs").innerHTML = D.dyads.map((p, i) => `
+  <li><span>${String(i + 1).padStart(2, "0")}</span>
+    <b>${actor[p.actor1] || p.actor1} → ${actor[p.actor2] || p.actor2}</b>
+    <i class="bar" style="transform:scaleX(${(p.conflict / p.events).toFixed(3)})"></i>
+    <span>${fmt.format(p.conflict)}</span></li>`).join("");
+
+// tone line
+(function tone() {
+  const t = D.tone, w = 1000, h = 300, p = 34;
+  const lo = Math.min(...t.map((d) => d.tone)) - 0.05, hi = Math.max(...t.map((d) => d.tone)) + 0.05;
+  const x = (i) => p + (i / (t.length - 1)) * (w - 2 * p), y = (v) => p + (1 - (v - lo) / (hi - lo)) * (h - 2 * p);
+  const d = t.map((r, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(r.tone).toFixed(1)}`).join(" ");
+  const ticks = t.map((r, i) => (r.month.endsWith("-01") || r.month.endsWith("-07") ? `<text x="${x(i)}" y="${h - 4}" text-anchor="middle">${r.month}</text>` : "")).join("");
+  const lowI = t.findIndex((r) => r.tone === Math.min(...t.map((d) => d.tone)));
+  const highI = t.findIndex((r) => r.tone === Math.max(...t.map((d) => d.tone)));
+  $("tone").innerHTML = `
+    <line x1="${p}" x2="${w - p}" y1="${y(-2)}" y2="${y(-2)}" stroke="rgba(238,241,243,.15)" stroke-dasharray="2 4"/>
+    <text x="${p}" y="${y(-2) - 8}">tone −2.0</text>
+    <path class="l" id="tone-line" d="${d}"/>
+    <circle cx="${x(lowI)}" cy="${y(t[lowI].tone)}" r="4" fill="#ef6a4f"/><text x="${x(lowI) + 10}" y="${y(t[lowI].tone) + 4}" style="fill:#ef6a4f">${t[lowI].month} · ${t[lowI].tone.toFixed(2)}</text>
+    <circle cx="${x(highI)}" cy="${y(t[highI].tone)}" r="4" fill="#eef1f3"/><text x="${x(highI) + 10}" y="${y(t[highI].tone) - 8}" style="fill:#eef1f3">${t[highI].month} · ${t[highI].tone.toFixed(2)}</text>
+    ${ticks}`;
+  const L = $("tone-line"), len = L.getTotalLength();
+  L.style.strokeDasharray = len; L.style.strokeDashoffset = reduce ? 0 : len;
+  L.dataset.len = len;
+})();
+
+/* ---------------- reveal + count-up ---------------- */
+const io = new IntersectionObserver((es) => es.forEach((e) => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add("in");
+  io.unobserve(e.target);
+}), { threshold: 0.2 });
+document.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
+const counter = $("n-events");
+new IntersectionObserver((es, o) => es.forEach((e) => {
+  if (!e.isIntersecting) return;
+  o.disconnect();
+  const to = +counter.dataset.to, t0 = performance.now(), dur = reduce ? 1 : 1600;
+  const step = (t) => { const k = Math.min(1, (t - t0) / dur); counter.textContent = fmt.format(Math.round(to * (1 - Math.pow(1 - k, 4)))); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}), { threshold: 0.4 }).observe(counter);
+
+/* ---------------- camera keyframes from the sections ---------------- */
+const keys = [...document.querySelectorAll("[data-cam]")].map((el) => ({ el, cam: { shade: 0, mark: -1, ...JSON.parse(el.dataset.cam) } }));
+function camAt(scroll) {
+  const mid = scroll + innerHeight / 2;
+  const c = keys.map((k) => k.el.offsetTop + k.el.offsetHeight / 2);
+  if (mid <= c[0]) return { ...keys[0].cam, active: 0 };
+  for (let i = 0; i < keys.length - 1; i++) {
+    if (mid <= c[i + 1]) {
+      const raw = (mid - c[i]) / (c[i + 1] - c[i]);
+      const k = raw * raw * (3 - 2 * raw);                     // ease between stops: linger at each
+      const a = keys[i].cam, b = keys[i + 1].cam, o = {};
+      for (const f of ["week", "row", "dist", "height", "side", "shade"]) o[f] = a[f] + (b[f] - a[f]) * k;
+      o.mark = raw < 0.5 ? a.mark : b.mark;
+      return o;
+    }
+  }
+  return { ...keys.at(-1).cam };
+}
+
+/* ---------------- scroll-driven bits that are not 3D ---------------- */
+const slabs = [...document.querySelectorAll("#stack .slab")];
+const toneLine = $("tone-line");
+function onScroll() {
+  const s = scrollY, max = document.documentElement.scrollHeight - innerHeight;
+  $("bar").style.width = `${(100 * s / max).toFixed(1)}%`;
+  const st = $("stack").getBoundingClientRect();
+  const open = Math.max(0, Math.min(1, 1 - (st.top + st.height * 0.2) / innerHeight));
+  slabs.forEach((g) => g.setAttribute("transform", `translate(0 ${(+g.dataset.i * (26 + 98 * open)).toFixed(1)})`));
+  if (!reduce) {
+    const tb = toneLine.getBoundingClientRect();
+    const k = Math.max(0, Math.min(1, (innerHeight - tb.top) / (innerHeight * 0.6)));
+    toneLine.style.strokeDashoffset = (+toneLine.dataset.len * (1 - k)).toFixed(1);
+    document.querySelectorAll(".stop .card").forEach((c) => {   // cards drift slower than the page: parallax
+      const r = c.getBoundingClientRect(), off = (r.top + r.height / 2 - innerHeight / 2);
+      c.style.transform = `translateY(${(off * -0.18).toFixed(1)}px)`;
+    });
+  }
+}
+addEventListener("scroll", onScroll, { passive: true });
+addEventListener("resize", onScroll);
+onScroll();
+
+/* ---------------- the 3D terrain ---------------- */
+let THREE;
+try {
+  THREE = await import("three");
+  const probe = document.createElement("canvas");
+  if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) throw new Error("no webgl");
+} catch {
+  document.body.classList.add("no-webgl");
+  THREE = null;
+}
+
+if (THREE) {
+  const canvas = $("scene");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  const scene = new THREE.Scene();
+  const HORIZON = new THREE.Color("#5b646d");
+  scene.fog = new THREE.Fog(HORIZON, 30, 120);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
+
+  // height and heat of the terrain at (week, ridge) from the data, smooth between samples
+  const hAt = (r, w) => {
+    const row = D.rows[r], i = Math.max(0, Math.min(W - 1.001, w)), i0 = Math.floor(i), f = i - i0;
+    const s = (1 - Math.cos(f * Math.PI)) / 2;
+    return row.h[i0] * (1 - s) + row.h[Math.min(W - 1, i0 + 1)] * s;
+  };
+  const pzAt = (r, w) => {
+    const row = D.rows[r], i = Math.max(0, Math.min(W - 1.001, w)), i0 = Math.floor(i), f = i - i0;
+    const a = D.gap[i0] ? 0 : row.pz[i0], b = D.gap[Math.min(W - 1, i0 + 1)] ? 0 : row.pz[Math.min(W - 1, i0 + 1)];
+    return a * (1 - f) + b * f;
+  };
+  // small deterministic noise so ridges read as snow-covered ground, not a chart
+  const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const vnoise = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  const fbm = (x, y) => vnoise(x, y) * 0.55 + vnoise(x * 2.1, y * 2.1) * 0.28 + vnoise(x * 4.3, y * 4.3) * 0.17;
+
+  // grid aligned to the data: a vertex column every quarter week, a vertex row every quarter ridge, so
+  // every peak lands exactly on a vertex instead of being shaved off between two
+  const dx = X / 4, dz = Z / 4;
+  const SX = 2 * Math.round((weekX(W - 1) / 2 + 50) / dx), SZ = 2 * Math.round(((R - 1) * Z / 2 + 26) / dz);
+  const geo = new THREE.PlaneGeometry(SX * dx, SZ * dz, SX, SZ);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(weekX(W - 1) / 2, 0, (rowZ(0) + rowZ(R - 1)) / 2);
+  const pos = geo.attributes.position, heat = new Float32Array(pos.count);
+  for (let v = 0; v < pos.count; v++) {
+    const x = pos.getX(v), z = pos.getZ(v);
+    const w = x / X, rf = (-6 - z) / Z;
+    let h = 0, ht = 0;
+    for (let r = Math.max(0, Math.floor(rf) - 2); r <= Math.min(R - 1, Math.ceil(rf) + 2); r++) {
+      const g = Math.exp(-Math.pow((rf - r) / 0.42, 2));
+      h = Math.max(h, (0.07 + hAt(r, w)) * g);
+      ht = Math.max(ht, Math.min(1, Math.max(0, (pzAt(r, w) - 5) / 9)) * g * g);
+    }
+    const edge = Math.min(1, Math.max(0, Math.min(w + 3, W + 2 - w) / 6));  // fade the data out at the ends
+    const n = fbm(x * 0.18, z * 0.18);
+    pos.setY(v, (h * H * edge + n * 1.1 - 0.4));
+    heat[v] = ht * edge;
+  }
+  geo.setAttribute("heat", new THREE.BufferAttribute(heat, 1));
+  geo.computeVertexNormals();
+
+  const uniforms = {
+    uTime: { value: 0 }, uFog: { value: HORIZON }, uNear: { value: 30 }, uFar: { value: 120 },
+    uLight: { value: new THREE.Vector3(-0.55, 0.75, 0.35).normalize() },
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: `
+      attribute float heat;
+      varying vec3 vN; varying vec3 vW; varying float vHeat; varying float vY;
+      void main() {
+        vN = normal; vHeat = heat; vY = position.y;
+        vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `
+      uniform float uTime; uniform vec3 uFog; uniform float uNear; uniform float uFar; uniform vec3 uLight;
+      varying vec3 vN; varying vec3 vW; varying float vHeat; varying float vY;
+      void main() {
+        vec3 n = normalize(vN);
+        float diff = max(dot(n, uLight), 0.0);
+        float rim = pow(1.0 - max(n.y, 0.0), 2.0);
+        vec3 shadow = vec3(0.13, 0.155, 0.185), lit = vec3(0.74, 0.78, 0.82);
+        vec3 col = mix(shadow, lit, 0.12 + 0.88 * diff);
+        col += rim * 0.06;
+        float f = vY * 2.2;                                  // contour lines: a survey map of the data
+        float line = 1.0 - min(abs(fract(f - 0.5) - 0.5) / fwidth(f), 1.0);
+        col = mix(col, col * 0.72, line * 0.55 * smoothstep(0.3, 1.2, vY));
+        vec3 ember = vec3(0.94, 0.42, 0.31);
+        float pulse = 0.88 + 0.12 * sin(uTime * 1.7 + vW.x * 0.3);
+        col = mix(col, ember * (1.15 * pulse), clamp(vHeat * 1.1, 0.0, 0.92));
+        col += ember * vHeat * 0.25;
+        float d = length(vW - cameraPosition);
+        col = mix(col, uFog, smoothstep(uNear, uFar, d));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  scene.add(new THREE.Mesh(geo, mat));
+
+  // a crest line along each ridge: the data drawn as a line, white, ember where it burns
+  const crestMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.4, fog: true });
+  for (let r = 0; r < R; r++) {
+    const pts = [], cols = [];
+    for (let k = 0; k <= (W - 1) * 3; k++) {
+      const w = k / 3, z = rowZ(r);
+      const y = (0.07 + hAt(r, w)) * H + fbm(weekX(w) * 0.18, z * 0.18) * 1.1 - 0.4 + 0.06;
+      pts.push(weekX(w), y, z);
+      const hot = pzAt(r, w) >= 6;
+      cols.push(...(hot ? [0.98, 0.5, 0.38] : [0.95, 0.96, 0.97]));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+    scene.add(new THREE.Line(g, crestMat));
+  }
+
+  // drifting snow/ash: depth gives parallax as the camera moves
+  const N = 1400, sp = new Float32Array(N * 3), seed = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    sp[i * 3] = Math.random() * (weekX(W) + 60) - 30; sp[i * 3 + 1] = Math.random() * 40; sp[i * 3 + 2] = Math.random() * 120 - 100;
+    seed[i] = Math.random();
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute("position", new THREE.BufferAttribute(sp, 3));
+  const snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xe6ebee, size: 0.12, transparent: true, opacity: 0.7, fog: true, depthWrite: false }));
+  scene.add(snow);
+
+  // pins: HTML labels following points on the terrain
+  const pinBox = $("pins"), svg = $("links");
+  const anchors = marks.map((m, i) => {
+    const el = document.createElement("div");
+    el.className = "pin";
+    el.innerHTML = `<span>${m.z.toFixed(1)} <em>${m.name}</em></span>`;
+    pinBox.appendChild(el);
+    const y = (0.07 + D.rows[m.row].h[m.wi]) * H + fbm(weekX(m.wi) * 0.18, rowZ(m.row) * 0.18) * 1.1 - 0.4 + 0.15;
+    return { el, m, i, p: new THREE.Vector3(weekX(m.wi), y, rowZ(m.row)) };
+  });
+
+  const cur = { ...camAt(scrollY) };
+  const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+  addEventListener("pointermove", (e) => { mouse.tx = e.clientX / innerWidth - 0.5; mouse.ty = e.clientY / innerHeight - 0.5; }, { passive: true });
+
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight;
+    camera.fov = innerWidth < 720 ? 52 : 38;
+    camera.updateProjectionMatrix();
+  }
+  addEventListener("resize", resize);
+  resize();
+
+  const v = new THREE.Vector3(), look = new THREE.Vector3();
+  let last = performance.now(), visible = true;
+  document.addEventListener("visibilitychange", () => { visible = !document.hidden; if (visible) requestAnimationFrame(frame); });
+  function frame(t) {
+    if (!visible) return;
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    const goal = camAt(scrollY);
+    const k = reduce ? 1 : 1 - Math.pow(0.0025, dt);           // critically damped follow of the scroll
+    for (const f of ["week", "row", "dist", "height", "side", "shade"]) cur[f] += (goal[f] - cur[f]) * k;
+    cur.mark = goal.mark;
+    mouse.x += (mouse.tx - mouse.x) * k; mouse.y += (mouse.ty - mouse.y) * k;
+
+    const tx = weekX(cur.week), tz = rowZ(cur.row);
+    const ty = (0.07 + hAt(Math.round(Math.max(0, Math.min(R - 1, cur.row))), cur.week)) * H * 0.6;
+    const drift = reduce ? 0 : Math.sin(t / 5200) * 0.6;
+    camera.position.set(tx + cur.side + mouse.x * 3 + drift, ty + cur.height - mouse.y * 1.5, tz + cur.dist);
+    look.set(tx + cur.side * 0.15, ty * 0.7, tz - cur.dist * 0.25);
+    camera.lookAt(look);
+    const far = 70 + cur.dist * 1.4 + cur.height;
+    scene.fog.near = uniforms.uNear.value = cur.dist * 0.75;
+    scene.fog.far = uniforms.uFar.value = far;
+    uniforms.uTime.value = t / 1000;
+    $("shade").style.opacity = (cur.shade * 0.92).toFixed(3);
+    document.body.classList.toggle("flat", cur.shade > 0.5);
+
+    if (!reduce) {
+      const a = sg.attributes.position.array;
+      for (let i = 0; i < N; i++) {
+        a[i * 3 + 1] -= dt * (0.35 + seed[i] * 0.5);
+        a[i * 3] += dt * Math.sin(t / 1800 + seed[i] * 6) * 0.25;
+        if (a[i * 3 + 1] < -1) a[i * 3 + 1] = 40;
+      }
+      sg.attributes.position.needsUpdate = true;
+    }
+
+    // project the pins, join the visible ones in time order (a constellation of the spikes)
+    const pts = [];
+    const fade = 1 - cur.shade;
+    for (const A of anchors) {
+      v.copy(A.p).project(camera);
+      const sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (-v.y * 0.5 + 0.5) * innerHeight;
+      const dist = camera.position.distanceTo(A.p);
+      const show = v.z < 1 && sx > -40 && sx < innerWidth + 40 && sy > -40 && sy < innerHeight + 40 && dist < far * 0.85;
+      A.el.style.opacity = show ? (fade * (A.i === cur.mark ? 1 : 0.75)).toFixed(2) : 0;
+      A.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+      A.el.classList.toggle("on", A.i === cur.mark);
+      if (show) pts.push([sx, sy, A.i === cur.mark]);
+    }
+    svg.innerHTML = pts.length > 1
+      ? `<polyline points="${pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}" fill="none" stroke="rgba(238,241,243,${(0.4 * fade).toFixed(2)})" stroke-width="1"/>`
+      : "";
+
+    const wk = D.weeks[Math.max(0, Math.min(W - 1, Math.round(cur.week)))];
+    $("readout").innerHTML = `<div class="dim">////// camera</div>week of <b>${dateFmt(wk)}</b><br>ridge ${String(Math.round(cur.row) + 1).padStart(2, "0")} · ${D.rows[Math.max(0, Math.min(R - 1, Math.round(cur.row)))].name}`;
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
