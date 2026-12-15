@@ -58,6 +58,16 @@ def v2_to_v1(line: str) -> str | None:
     return "\t".join(f)
 
 
+def _rows(body: bytes, url: str) -> list[str]:
+    """Unzip one 15-minute file (the zip's own CRC check runs on read) -> GDELT 1.0 rows."""
+    with zipfile.ZipFile(io.BytesIO(body)) as z:
+        if z.testzip() is not None:
+            raise ValueError(f"{url}: corrupt zip")
+        text = z.read(z.infolist()[0]).decode("utf-8", errors="replace")
+    rows = [v2_to_v1(x) for x in text.splitlines() if x]
+    return [x for x in rows if x]
+
+
 def fetch(update: Update, timeout: int = 60) -> list[str]:
     """Download one 15-minute file, check size and MD5, return its rows in GDELT 1.0 layout."""
     r = requests.get(update.url, timeout=timeout)
@@ -65,10 +75,40 @@ def fetch(update: Update, timeout: int = 60) -> list[str]:
     body = r.content
     if len(body) != update.size or hashlib.md5(body).hexdigest() != update.md5:  # noqa: S324 - GDELT publishes MD5
         raise ValueError(f"{update.url}: size or MD5 does not match lastupdate.txt")
-    with zipfile.ZipFile(io.BytesIO(body)) as z:
-        text = z.read(z.infolist()[0]).decode("utf-8", errors="replace")
-    rows = [v2_to_v1(x) for x in text.splitlines() if x]
-    return [x for x in rows if x]
+    return _rows(body, update.url)
+
+
+def earlier_urls(url: str, n: int) -> list[str]:
+    """The n event files published before `url`, oldest first (files are every 15 minutes:
+    .../gdeltv2/YYYYMMDDHHMMSS.export.CSV.zip)."""
+    import datetime as dt
+
+    base, name = url.rsplit("/", 1)
+    t = dt.datetime.strptime(name[:14], "%Y%m%d%H%M%S")
+    return [f"{base}/{(t - dt.timedelta(minutes=15 * k)):%Y%m%d%H%M%S}.export.CSV.zip" for k in range(n, 0, -1)]
+
+
+def backfill(send, flush=lambda: None, n: int = 8, timeout: int = 60) -> int:
+    """Send the n files before the newest one (about n/4 hours of events), so a stream that
+    has just started has something to show. No MD5 is published for older files, so only the
+    zip's CRC is checked; a missing file (GDELT skips some) is reported and skipped. The newest
+    file itself is left to poll_once. Returns the number of rows sent."""
+    r = requests.get(LASTUPDATE, timeout=timeout)
+    r.raise_for_status()
+    total = 0
+    for url in earlier_urls(parse_lastupdate(r.text).url, n):
+        got = requests.get(url, timeout=timeout)
+        if got.status_code == 404:
+            print(f"backfill: {url.rsplit('/', 1)[1]} not published, skipped", flush=True)
+            continue
+        got.raise_for_status()
+        rows = _rows(got.content, url)
+        for line in rows:
+            send(line[: line.index("\t")], line)
+        total += len(rows)
+        print(f"backfill: {url.rsplit('/', 1)[1]} {len(rows):,} events", flush=True)
+    flush()
+    return total
 
 
 class State:

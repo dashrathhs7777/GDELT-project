@@ -104,6 +104,8 @@ Show one table from `docs/results/findings.md` (highest protest share).
 
 ## 5. Kafka → Spark Structured Streaming → Cassandra (2 min, live)
 
+> **If the examiners ask for real-time querying**, use [show-real-time-querying.md](show-real-time-querying.md) for this step instead: live GDELT files, Spark SQL on the stream joined with HDFS history, and the `/live` page on Cassandra.
+
 ```bash
 # already in the topic (9 Dec): 8 days, 7-14 Jul 2025, 960,005 rows. To redo it:
 # python scripts/kafka_replay.py --days 20250707 20250708 20250709 20250710 20250711 20250712 20250713 20250714

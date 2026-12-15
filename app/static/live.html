@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live · Civilization Pulse</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2315202b'/%3E%3Crect x='3' y='3' width='4' height='4' fill='%23e1e5e4'/%3E%3Crect x='9' y='3' width='4' height='4' fill='%23c2362e'/%3E%3Crect x='3' y='9' width='4' height='4' fill='%236da7ec'/%3E%3Crect x='9' y='9' width='4' height='4' fill='%23e1e5e4'/%3E%3C/svg%3E">
+<link rel="preload" href="/static/fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .nav { margin-left: auto; display: flex; gap: 2px; }
+  .nav a { text-decoration: none; color: var(--ink-2); padding: 7px 12px; border-radius: 3px; font-stretch: 92%; }
+  .nav a:hover { color: var(--ink); }
+  .nav a[aria-current="page"] { color: var(--paper); background: var(--ink); font-weight: 600; }
+
+  .state { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 18px; font-size: 0.88rem; color: var(--ink-2); }
+  .state span { display: inline-flex; align-items: center; gap: 7px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rule); }
+  .state.up .dot { background: #2f9e5b; box-shadow: 0 0 0 3px color-mix(in srgb, #2f9e5b 25%, transparent); }
+  .state.down .dot { background: var(--hi-3); }
+  .state b { color: var(--ink); font-weight: 600; }
+
+  .flow { margin-top: 14px; color: var(--ink-3); font-size: 0.86rem; max-width: 70ch; }
+  .board { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 48px; margin-top: 34px; align-items: start; }
+  @media (max-width: 920px) { .board { grid-template-columns: minmax(0, 1fr); } }
+
+  .places td, .places th { white-space: nowrap; }
+  .places tbody tr { cursor: pointer; }
+  .places tbody tr:hover td { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+  .places tbody tr[aria-selected="true"] td { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .places td:first-child { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+  .sq { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; background: var(--mid); }
+  .grew { color: #2f9e5b; font-size: 0.78rem; margin-left: 6px; font-weight: 600; }
+  @media (prefers-reduced-motion: no-preference) {
+    .grew { animation: fade 6s forwards; }
+    @keyframes fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+  }
+
+  .detail h2 { font-size: 1.6rem; }
+  .cql { font: 0.82rem ui-monospace, "SFMono-Regular", Menlo, monospace; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 5%, transparent);
+         padding: 8px 10px; border-radius: 3px; margin-top: 12px; overflow-x: auto; }
+  .ms { font-size: 2.4rem; font-weight: 760; font-stretch: 112%; line-height: 1; margin-top: 18px; }
+  .ms small { font-size: 0.9rem; font-weight: 400; color: var(--ink-2); font-stretch: 100%; margin-left: 6px; }
+  .empty { color: var(--ink-2); max-width: 60ch; margin-top: 30px; }
+  .empty code { font-size: 0.9em; }
+</style>
+</head>
+<body>
+<header class="mast">
+  <a class="wordmark" href="/">Civilization Pulse</a>
+  <nav class="nav" aria-label="Pages">
+    <a href="/">Findings</a>
+    <a href="/eda">Raw data</a>
+    <a href="/pipeline">How it works</a>
+    <a href="/live" aria-current="page">Live</a>
+  </nav>
+</header>
+
+<main>
+  <section class="lede">
+    <h1 id="headline">Connecting to the live table</h1>
+    <div class="state" id="state"><span><i class="dot"></i><span id="state-text">Asking Cassandra</span></span></div>
+    <p class="flow">Every 15 minutes GDELT publishes a new file of news-coded events. It goes into Kafka,
+      Spark Structured Streaming cleans and counts it, and the counts land in Cassandra. This page asks
+      Cassandra again every 10 seconds; nothing here is precomputed.</p>
+  </section>
+
+  <div class="board">
+    <section aria-labelledby="t-places">
+      <h2 id="t-places">Places reported today</h2>
+      <p class="how">Conflict share today against the same place's usual day in 2024–2025. Colour marks a
+        place well above or below its own normal. Places with fewer than 25 events today are not compared.</p>
+      <div class="legend" aria-hidden="true">
+        <span>Below usual</span>
+        <span class="steps"><i style="background:var(--lo-2)"></i><i style="background:var(--lo-1)"></i><i style="background:var(--mid)"></i><i style="background:var(--hi-1)"></i><i style="background:var(--hi-2)"></i><i style="background:var(--hi-3)"></i></span>
+        <span>Above usual</span>
+      </div>
+      <table class="places">
+        <thead><tr><th>Place</th><th class="num">Events today</th><th class="num">Conflict</th><th class="num">Usual</th><th class="num">Protests</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="note" id="note"></p>
+    </section>
+
+    <section class="detail" aria-live="polite">
+      <h2 id="d-name">Pick a place</h2>
+      <p class="how">Reading one place is the query the Cassandra table is built for: the place is the
+        partition key, so it is a single partition read.</p>
+      <div class="ms" id="d-ms"></div>
+      <div class="cql" id="d-cql" hidden></div>
+      <table class="plain" id="d-days"></table>
+    </section>
+  </div>
+</main>
+
+<div class="tip" id="tip" role="status" hidden></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const int = new Intl.NumberFormat("en-GB");
+const pct = (x) => (x == null ? "–" : `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`);
+let last = {}, picked = null;
+
+function tone(p) {
+  if (p.times_usual == null || p.events < 25) return "var(--mid)";
+  const r = p.times_usual;
+  if (r >= 2) return "var(--hi-3)"; if (r >= 1.5) return "var(--hi-2)"; if (r >= 1.2) return "var(--hi-1)";
+  if (r <= 0.5) return "var(--lo-2)"; if (r <= 0.8) return "var(--lo-1)"; return "var(--mid)";
+}
+
+async function refresh() {
+  let d;
+  try {
+    const r = await fetch("/api/live");
+    d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+  } catch (e) {
+    $("state").className = "state down";
+    $("state-text").textContent = String(e.message || e);
+    $("headline").textContent = "The live table is not reachable";
+    return;
+  }
+  const total = d.places.reduce((a, p) => a + p.events, 0);
+  $("headline").textContent = d.places.length
+    ? `${int.format(total)} events reported today across ${d.places.length} places`
+    : "Waiting for the first live file";
+  $("state").className = "state up";
+  const f = d.feed || {};
+  $("state-text").innerHTML = `Cassandra answered in <b>${d.query_ms} ms</b> (${d.rows_scanned} rows)` +
+    ` &nbsp;·&nbsp; checked ${new Date().toLocaleTimeString("en-GB")}` +
+    (f.last_file_time ? ` &nbsp;·&nbsp; newest GDELT file ${f.last_file_time}` : "");
+  const shown = d.places.slice(0, 25);
+  $("rows").replaceChildren(...shown.map((p) => {
+    const tr = document.createElement("tr");
+    tr.setAttribute("aria-selected", String(p.code === picked));
+    const grew = last[p.code] != null && p.events > last[p.code] ? `<span class="grew">+${int.format(p.events - last[p.code])}</span>` : "";
+    tr.innerHTML = `<td><span class="sq" style="background:${tone(p)}"></span>${p.name}</td>
+      <td class="num">${int.format(p.events)}${grew}</td>
+      <td class="num">${p.events >= 25 ? pct(p.conflict_share) : "–"}</td>
+      <td class="num">${pct(p.conflict_usual)}</td>
+      <td class="num">${p.protest || ""}</td>`;
+    tr.addEventListener("click", () => pick(p.code));
+    return tr;
+  }));
+  $("note").textContent = `Showing the ${shown.length} busiest of ${d.places.length} places for ${d.day}. ` +
+    "A green +n is what arrived since the previous check.";
+  last = Object.fromEntries(d.places.map((p) => [p.code, p.events]));
+  if (!picked && shown.length) pick(shown[0].code);
+}
+
+async function pick(code) {
+  picked = code;
+  document.querySelectorAll("#rows tr").forEach((tr, i) => tr.setAttribute("aria-selected", "false"));
+  const r = await fetch(`/api/live/${code}`);
+  if (!r.ok) return;
+  const d = await r.json();
+  $("d-name").textContent = d.name;
+  $("d-ms").innerHTML = `${d.query_ms} ms<small>one-partition read</small>`;
+  $("d-cql").hidden = false;
+  $("d-cql").textContent = d.cql;
+  $("d-days").innerHTML = `<tr><th>Day</th><th class="num">Events</th><th class="num">Conflict</th><th class="num">Protest</th><th class="num">Cooperation</th></tr>` +
+    d.days.map((x) => `<tr><td>${x.date}</td><td class="num">${int.format(x.events)}</td><td class="num">${int.format(x.conflict)}</td>
+      <td class="num">${int.format(x.protest)}</td><td class="num">${int.format(x.cooperation)}</td></tr>`).join("");
+  document.querySelectorAll("#rows tr").forEach((tr) => {
+    if (tr.firstElementChild.textContent.trim() === d.name) tr.setAttribute("aria-selected", "true");
+  });
+}
+
+refresh();
+setInterval(refresh, 10000);
+setInterval(() => picked && pick(picked), 10000);
+</script>
+</body>
+</html>

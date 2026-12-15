@@ -5,6 +5,7 @@ All project documentation is in this folder. Pick the row that matches what you 
 | I want to… | Go to |
 | --- | --- |
 | **Present the project** (teacher, examiner) | [how-to/give-the-demo.md](how-to/give-the-demo.md), then [explanation/architecture.md](explanation/architecture.md) |
+| **Show real-time querying live** | [how-to/show-real-time-querying.md](how-to/show-real-time-querying.md) |
 | **See the system in pictures** | [diagrams/](diagrams/README.md): context, containers, batch, streaming, data model, models, storage, timeline |
 | **Know why it is built this way** | [adr/](adr/README.md): 15 decision records |
 | **Run it for the first time** | [tutorials/run-the-pipeline.md](tutorials/run-the-pipeline.md) |
@@ -41,6 +42,7 @@ docs/
 ## How-to guides
 
 - [give-the-demo.md](how-to/give-the-demo.md): presenter script with commands, timings and examiner Q&A
+- [show-real-time-querying.md](how-to/show-real-time-querying.md): live GDELT feed → Kafka → Spark SQL on the stream + HDFS history → Cassandra → `/live` page
 - [train-the-models.md](how-to/train-the-models.md): M1, M2, forward test, Spark MLlib
 - [run-the-stream.md](how-to/run-the-stream.md): Kafka replay or live feed into Cassandra
 - [troubleshooting.md](how-to/troubleshooting.md): every problem hit so far and its fix
