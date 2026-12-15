@@ -27,7 +27,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ..analytics.pulse import MEASURES, MIN_WEEK_EVENTS
+from ..analytics.pulse import MEASURES
 from .m1_gbm import features as m1_features
 from .m1_gbm import panel as m1_panel
 
@@ -131,7 +131,8 @@ def choose_config(p: pd.DataFrame, measure: str, test_weeks: int = 25, val_weeks
     return max(scores, key=scores.get), scores
 
 
-def evaluate(p: pd.DataFrame, measure: str, test_weeks: int = 25, seed: int = 0, config: str = "default") -> tuple[dict, pd.DataFrame]:
+def evaluate(p: pd.DataFrame, measure: str, test_weeks: int = 25, seed: int = 0,
+             config: str = "default") -> tuple[dict, pd.DataFrame]:
     import lightgbm as lgb
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
@@ -179,7 +180,8 @@ def evaluate(p: pd.DataFrame, measure: str, test_weeks: int = 25, seed: int = 0,
     imp = (imp / imp.sum()).sort_values(ascending=False)
     best_base = max(("rising", "logit"), key=lambda k: ap[k])
     res = {
-        "measure": m, "config": config, "test_weeks": int(r["week"].nunique()), "test_from": str(pd.Timestamp(r["week"].min()).date()),
+        "measure": m, "config": config, "test_weeks": int(r["week"].nunique()),
+        "test_from": str(pd.Timestamp(r["week"].min()).date()),
         "test_rows": len(r), "places": int(r["country"].nunique()), "spikes": int(y.sum()),
         "base_rate": float(y.mean()), "train_spike_rate": float(d[d["week"] < r["week"].min()][f"{m}_spike"].mean()),
         "average_precision": ap, "roc_auc": auc, "precision_top10": topk,
@@ -190,6 +192,7 @@ def evaluate(p: pd.DataFrame, measure: str, test_weeks: int = 25, seed: int = 0,
         "top_features": {k: round(float(v), 3) for k, v in imp.head(8).items()},
         "caught_examples": [{"country": c, "week": str(pd.Timestamp(w).date()), "share": round(float(s), 4),
                              "z": round(float(z), 1), "risk": round(float(g), 3)}
-                            for c, w, s, z, g in caught[["country", "week", "share", "z", "gbm"]].head(12).itertuples(index=False)],
+                            for c, w, s, z, g in caught[["country", "week", "share", "z", "gbm"]]
+                            .head(12).itertuples(index=False)],
     }
     return res, r

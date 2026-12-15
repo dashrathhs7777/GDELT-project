@@ -36,7 +36,7 @@ QuadClass GoldsteinScale NumMentions NumSources NumArticles AvgTone Actor1Geo_Ty
 Actor1Geo_CountryCode Actor1Geo_ADM1Code Actor1Geo_Lat Actor1Geo_Long Actor1Geo_FeatureID Actor2Geo_Type
 Actor2Geo_FullName Actor2Geo_CountryCode Actor2Geo_ADM1Code Actor2Geo_Lat Actor2Geo_Long Actor2Geo_FeatureID
 ActionGeo_Type ActionGeo_FullName ActionGeo_CountryCode ActionGeo_ADM1Code ActionGeo_Lat ActionGeo_Long
-ActionGeo_FeatureID DATEADDED SOURCEURL""".split()
+ActionGeo_FeatureID DATEADDED SOURCEURL""".split()  # noqa: SIM905  (one name per word reads better than a 58-item literal)
 assert len(ALL_COLUMNS) == 58 and all(ALL_COLUMNS[i] == n for i, n in USED.items())
 
 # Daily files contain late-reported events whose SQLDATE is far in the past (seen in the pilot:

@@ -105,7 +105,8 @@ def _blocks(weeks: list, test_weeks: int, refit_every: int) -> list[list]:
     return [tw[i:i + refit_every] for i in range(0, len(tw), refit_every)]
 
 
-def evaluate_m1(panel, measure: str, test_weeks: int = 25, refit_every: int = 1, save_to: str | None = None) -> tuple[dict, pd.DataFrame]:
+def evaluate_m1(panel, measure: str, test_weeks: int = 25, refit_every: int = 1,
+                save_to: str | None = None) -> tuple[dict, pd.DataFrame]:
     from pyspark.sql import functions as F
     m = measure
     feats = m1_gbm.features(m)
@@ -143,7 +144,8 @@ def evaluate_m1(panel, measure: str, test_weeks: int = 25, refit_every: int = 1,
     return res, r[["measure", "country", "week", "y", *models]]
 
 
-def evaluate_m2(panel, measure: str, test_weeks: int = 25, refit_every: int = 1, save_to: str | None = None) -> tuple[dict, pd.DataFrame]:
+def evaluate_m2(panel, measure: str, test_weeks: int = 25, refit_every: int = 1,
+                save_to: str | None = None) -> tuple[dict, pd.DataFrame]:
     from pyspark.ml.functions import vector_to_array
     from pyspark.sql import functions as F
     m = measure

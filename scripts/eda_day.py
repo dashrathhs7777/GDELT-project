@@ -12,7 +12,8 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from gdelt_pulse.pipeline.schema import ALL_COLUMNS, ROOT_NAMES
+from gdelt_pulse.pipeline.schema import ALL_COLUMNS, ROOT_NAMES  # noqa: E402
+
 COLS = ALL_COLUMNS
 ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 ap.add_argument("day", help="YYYYMMDD, a file in data/staged/")
@@ -32,19 +33,27 @@ print("\n== ONE ROW, ALL COLUMNS (a protest event)")
 r = df[df.EventRootCode == "14"].sort_values("NumMentions", ascending=False).iloc[0]
 print(r.to_string())
 df["kind"] = df.EventRootCode.map(lambda c: "protest" if c=="14" else "conflict" if c in {"15","16","17","18","19","20"} else "cooperation" if c in {"03","04","05","06","07","08"} else "other")
-print("\n== KIND OF EVENT"); print((df.kind.value_counts(normalize=True)*100).round(1).to_string())
-print("\n== QUADCLASS (1 verbal coop, 2 material coop, 3 verbal conflict, 4 material conflict)"); print((df.QuadClass.value_counts(normalize=True).sort_index()*100).round(1).to_string())
+print("\n== KIND OF EVENT")
+print((df.kind.value_counts(normalize=True)*100).round(1).to_string())
+print("\n== QUADCLASS (1 verbal coop, 2 material coop, 3 verbal conflict, 4 material conflict)")
+print((df.QuadClass.value_counts(normalize=True).sort_index()*100).round(1).to_string())
 print("\n== TOP 10 EVENT TYPES (CAMEO root)")
-v = df.EventRootCode.value_counts().head(10); print(pd.DataFrame({"name":[ROOT_NAMES.get(k,"") for k in v.index],"rows":v.values,"%":(v.values/len(df)*100).round(1)},index=v.index).to_string())
-print("\n== TOP 10 PLACES (ActionGeo_CountryCode, FIPS codes)"); print(df.ActionGeo_CountryCode.value_counts().head(10).to_string())
-print("\n== NUMERIC COLUMNS"); print(df[["GoldsteinScale","AvgTone","NumMentions","NumSources","NumArticles"]].describe(percentiles=[.5,.9,.99]).round(2).to_string())
+v = df.EventRootCode.value_counts().head(10)
+print(pd.DataFrame({"name":[ROOT_NAMES.get(k,"") for k in v.index],"rows":v.values,"%":(v.values/len(df)*100).round(1)},index=v.index).to_string())
+print("\n== TOP 10 PLACES (ActionGeo_CountryCode, FIPS codes)")
+print(df.ActionGeo_CountryCode.value_counts().head(10).to_string())
+print("\n== NUMERIC COLUMNS")
+print(df[["GoldsteinScale","AvgTone","NumMentions","NumSources","NumArticles"]].describe(percentiles=[.5,.9,.99]).round(2).to_string())
 lag = (pd.to_datetime(df.DATEADDED.str[:8], format="%Y%m%d") - pd.to_datetime(df.SQLDATE, format="%Y%m%d", errors="coerce")).dt.days
-print("\n== REPORTING LAG (DATEADDED - SQLDATE, days)"); print(lag.describe(percentiles=[.5,.9,.99]).round(1).to_string()); print(f"rows more than 7 days late: {(lag>7).mean()*100:.1f}%  (dropped by the pipeline)")
+print("\n== REPORTING LAG (DATEADDED - SQLDATE, days)")
+print(lag.describe(percentiles=[.5,.9,.99]).round(1).to_string())
+print(f"rows more than 7 days late: {(lag>7).mean()*100:.1f}%  (dropped by the pipeline)")
 print(f"\n== DATA QUALITY\nno place: {df.ActionGeo_CountryCode.isna().mean()*100:.1f}%   no Actor1: {df.Actor1Code.isna().mean()*100:.1f}%   no Actor2: {df.Actor2Code.isna().mean()*100:.1f}%   duplicate event IDs: {df.GLOBALEVENTID.duplicated().sum()}")
 nd = df.duplicated(["SQLDATE","Actor1Code","Actor2Code","EventCode","ActionGeo_FullName"]).mean()*100
 print(f"near-duplicates (same day, actors, event code, place): {nd:.1f}%")
 dom = df.SOURCEURL.str.extract(r"https?://(?:www\.)?([^/]+)")[0]
-print(f"distinct news sites: {dom.nunique():,}; top 5:"); print(dom.value_counts().head(5).to_string())
+print(f"distinct news sites: {dom.nunique():,}; top 5:")
+print(dom.value_counts().head(5).to_string())
 if a.sample:
     out = ROOT / f"data/interim/gdelt_{day}_sample_{a.sample}.csv"
     df.drop(columns="kind").sample(min(a.sample, len(df)), random_state=1).to_csv(out, index=False)

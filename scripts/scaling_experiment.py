@@ -57,10 +57,8 @@ def one(spec: dict) -> dict:
         agg = pandas_run(f"{GP_HOME / 'staged'}/{pat}*.gz", GP_HOME / "work" / "scaling_pandas.parquet")
         return {**spec, "keys": len(agg), "seconds": round(time.time() - t, 1), **size}
     from gdelt_pulse.pipeline.verify import spark_same_count
-    if spec["storage"] == "hdfs":
-        glob = f"hdfs://localhost:9000/gdelt/raw/{pat}*.gz"
-    else:
-        glob = f"file://{GP_HOME / 'staged'}/{pat}*.gz"
+    glob = (f"hdfs://localhost:9000/gdelt/raw/{pat}*.gz" if spec["storage"] == "hdfs"
+            else f"file://{GP_HOME / 'staged'}/{pat}*.gz")
     keys, secs = spark_same_count(glob)
     return {**spec, "keys": keys, "seconds": round(secs, 1), **size}
 

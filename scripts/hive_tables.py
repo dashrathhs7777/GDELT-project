@@ -72,7 +72,7 @@ if __name__ == "__main__":
     for title, q in QUERIES.items():
         t = time.time()
         df = spark.sql(q).toPandas()
-        out += [f"## {title}", "", "```sql", "\n".join(l[8:] if l.startswith("        ") else l for l in q.strip("\n").splitlines()), "```", "",
+        out += [f"## {title}", "", "```sql", "\n".join(ln[8:] if ln.startswith("        ") else ln for ln in q.strip("\n").splitlines()), "```", "",
                 df.to_markdown(index=False), "", f"*{time.time() - t:.1f} s*", ""]
         print(title, f"{time.time() - t:.1f}s")
     (ROOT / "docs" / "results" / "findings.md").write_text("\n".join(out), encoding="utf-8")
