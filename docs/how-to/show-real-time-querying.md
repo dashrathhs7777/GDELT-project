@@ -94,6 +94,30 @@ browser at http://localhost:8000/live:
 or :45 (plus about 5 minutes for GDELT to publish and our producer to poll), a new minute row
 appears. Plan your slot so one boundary falls inside it, or say what will happen and come back.
 
+## Batch queries on the processed data (Spark SQL over HDFS)
+
+For questions about the two years of processed data, rather than the live feed, use the batch
+console. It needs only HDFS, starts in about 10 seconds and leaves out Kafka and Cassandra:
+
+```bash
+python scripts/spark_sql.py      # prompt: spark-sql>
+```
+
+| Type | What it shows | Time | Say |
+| --- | --- | --- | --- |
+| `1` | all 82.7M silver events by month | ~12 s | "A full scan of 7 GB of Parquet on HDFS, on a laptop." |
+| `2` | Kenya, June 2024 | ~1 s | "Same table, but Spark reads 1 of 25 month partitions." |
+| `3` | the plan for 2 | instant | Point at `PartitionFilters`, `PushedFilters` and `ReadSchema` (3 of 18 columns). |
+| `4` | silver total = gold total (28,918) | ~1 s | "The gold aggregates reconcile exactly with the raw rows." |
+| `6` | protest spikes against each place's own median | ~1 s | Belgium 1 Feb 2024 (farmers), Indonesia Aug 2025 (riots), Mexico 16 Nov 2025. |
+| `7` | month-on-month conflict jumps (`LAG`) | <1 s | "A window function over the gold monthly table." |
+| `8` | actor pairs with the most conflict | <1 s | Israel–Palestine and Russia–Ukraine lead. |
+| `9` | most-covered Kenya stories, 18–30 June 2024 | <1 s | The anti-tax protests, with source URLs. |
+| `11` | MLlib predictions stored on HDFS | <1 s | "Model output is just another table Spark can query." |
+
+`place ID` changes the place for questions 2, 4 and 9; `tables` lists every column; any SQL ending
+in `;` runs as typed.
+
 ## If something fails in the room
 
 | Symptom | Do this |
