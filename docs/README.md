@@ -42,6 +42,7 @@ docs/
 ## How-to guides
 
 - [give-the-demo.md](how-to/give-the-demo.md): presenter script with commands, timings and examiner Q&A
+- [demo-commands.md](how-to/demo-commands.md): copy-paste command sheet for the live demo
 - [show-real-time-querying.md](how-to/show-real-time-querying.md): live GDELT feed → Kafka → Spark SQL on the stream + HDFS history → Cassandra → `/live` page
 - [train-the-models.md](how-to/train-the-models.md): M1, M2, forward test, Spark MLlib
 - [run-the-stream.md](how-to/run-the-stream.md): Kafka replay or live feed into Cassandra
