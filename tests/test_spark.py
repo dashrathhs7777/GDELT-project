@@ -115,3 +115,18 @@ def test_near_duplicate_counts_match_pandas(spark, tmp_path):
     assert cd["total_events"] == pdf["total_events"] == 6
     assert cd["distinct_events"] == pdf["distinct_events"] == 5
     assert cd["protest_distinct"] == pdf["protest_distinct"] == 4
+
+
+def test_live_parser_applies_batch_rules(spark):
+    """live_sql.parse_live keeps exactly the events the batch job keeps, with readable fields."""
+    import datetime as dt
+
+    from gdelt_pulse.pipeline.live_sql import parse_live
+
+    now = dt.datetime(2024, 1, 5, 12, 0, tzinfo=dt.timezone.utc)  # the session runs in UTC
+    df = spark.createDataFrame([(r, now) for r in ROWS], "value string, timestamp timestamp")
+    out = parse_live(df).toPandas()
+    assert sorted(out["id"]) == ["1", "2", "3", "4", "5"]  # repeat, no place, bad date, late: dropped
+    kinds = dict(zip(out["id"], out["group"], strict=True))
+    assert kinds == {"1": "protest", "2": "conflict", "3": "cooperation", "4": "other", "5": "conflict"}
+    assert out["mentions"].tolist() == [3] * 5 and (out["received"] == pd.Timestamp("2024-01-05 12:00")).all()

@@ -78,18 +78,27 @@ function renderLede() {
 }
 
 // ---------- grid ----------
+// Label the first week of each month; over long spans only every quarter, with the year on January.
+function monthLabeller(nWeeks) {
+  const every = nWeeks > 40 ? 3 : 1;
+  let last = -1;
+  return (week) => {
+    const d = new Date(`${week}T00:00:00Z`), m = d.getUTCMonth();
+    if (m === last) return "";
+    last = m;
+    if (m % every) return "";
+    const mon = d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+    return every > 1 && m === 0 ? String(d.getUTCFullYear()) : mon;
+  };
+}
 function renderGrid(sweep) {
   const { weeks, rows } = state.pulse;
   const grid = $("grid");
   grid.style.setProperty("--weeks", weeks.length);
   grid.classList.toggle("sweep", sweep);
   const kids = [el("span")];
-  let last = "";
-  weeks.forEach((w) => {
-    const mon = new Date(`${w}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
-    kids.push(el("span", { class: "month", text: mon !== last ? mon : "" }));
-    last = mon;
-  });
+  const lab = monthLabeller(weeks.length);
+  weeks.forEach((w) => kids.push(el("span", { class: "month", text: lab(w) })));
   rows.filter((r) => r.grid).forEach((r) => {
     kids.push(el("button", { class: "name", type: "button", title: r.name, text: r.name,
       "aria-current": String(r.code === state.code), onclick: () => select(r.code, null) }));
@@ -163,11 +172,10 @@ function lineChart(host, p) {
     s.append(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--rule)", "stroke-width": 1 }));
     s.append(svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, pct(v, top <= 0.02 ? 1 : 0)));
   }
-  let last = "";
+  const lab = monthLabeller(p.weekly.length);
   p.weekly.forEach((w, i) => {
-    const mon = new Date(`${w.week}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
-    if (mon !== last) s.append(svg("text", { x: x(i), y: H - 6 }, mon));
-    last = mon;
+    const t = lab(w.week);
+    if (t) s.append(svg("text", { x: x(i), y: H - 6 }, t));
   });
   const path = (vals) => {
     let d = "", pen = false;

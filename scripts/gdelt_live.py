@@ -3,6 +3,7 @@
   python scripts/gdelt_live.py                      # run until stopped (Ctrl+C)
   python scripts/gdelt_live.py --once               # one check, then exit (cron-friendly)
   python scripts/gdelt_live.py --once --to-file x   # no Kafka: append rows to a file (to try it)
+  python scripts/gdelt_live.py --backfill 8         # first send the 8 files before the newest (2 hours)
 
 Then, in another terminal, keep the stream job running on the same topic:
   python scripts/run_stream.py --live
@@ -17,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from gdelt_pulse.ingest.live import State, poll_once  # noqa: E402
+from gdelt_pulse.ingest.live import State, backfill, poll_once  # noqa: E402
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
@@ -27,6 +28,8 @@ if __name__ == "__main__":
     p.add_argument("--once", action="store_true")
     p.add_argument("--to-file", help="append rows to this file instead of Kafka")
     p.add_argument("--state", default=str(ROOT / "data" / "interim" / "live_state.json"))
+    p.add_argument("--backfill", type=int, default=0, metavar="N",
+                   help="before polling, send the N files before the newest (4 per hour)")
     a = p.parse_args()
 
     if a.to_file:
@@ -50,6 +53,9 @@ if __name__ == "__main__":
             prod.flush()
 
     state = State(Path(a.state))
+    if a.backfill:
+        n = backfill(send, flush, a.backfill)
+        print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} backfill done: {n:,} events", flush=True)
     while True:
         try:
             n = poll_once(state, send, flush)

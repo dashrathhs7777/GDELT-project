@@ -37,12 +37,18 @@ def get_spark(app: str = "gdelt_pulse", master: str = "local[*]", shuffle: int =
     scratch = os.environ.get("SPARK_LOCAL_DIRS") or str(
         Path(os.environ.get("GP_HOME", Path.home() / ".local/share/gdelt-pulse")) / "spark-tmp")
     Path(scratch).mkdir(parents=True, exist_ok=True)
+    # Small machines: GP_SPARK_MASTER=local[2] GP_SPARK_MEM=1500m GP_SHUFFLE=32 caps parallelism and
+    # heap so a multi-year run does not trip the OS out-of-memory killer (systemd-oomd).
+    master = os.environ.get("GP_SPARK_MASTER", master)
+    shuffle = int(os.environ.get("GP_SHUFFLE", shuffle))
     return (SparkSession.builder.appName(app).master(master)
             .config("spark.local.dir", scratch)
-            .config("spark.driver.memory", "2g")
+            .config("spark.driver.memory", os.environ.get("GP_SPARK_MEM", "2g"))
             .config("spark.sql.shuffle.partitions", str(shuffle))  # 4 cores, ~25M rows: 8 is plenty
             .config("spark.sql.session.timeZone", "UTC")
             .config("spark.ui.showConsoleProgress", "false")
+            # Parquet buffers one row group per open file in heap; 128 MB default is too big for a ~1 GB heap.
+            .config("spark.hadoop.parquet.block.size", os.environ.get("GP_PARQUET_BLOCK", str(128 * 1024 * 1024)))
             .getOrCreate())
 
 
@@ -149,7 +155,11 @@ def run(raw_glob: str | None = None, warehouse: str | None = None, export: Path 
     t1 = time.time()
 
     silver = f"{warehouse}/silver/events"
-    clean(raw).repartition(8, "month").write.mode("overwrite").partitionBy("month").parquet(silver)
+    # Hashing on month alone puts a whole month in one task: fine for 6 months, out of heap for
+    # 2 years (~11M rows per task). Adding country spreads each month over many small tasks.
+    parts = int(os.environ.get("GP_SILVER_PARTS", 8))
+    keys = ["month", "country"] if parts > 8 else ["month"]
+    clean(raw).repartition(parts, *keys).write.mode("overwrite").partitionBy("month").parquet(silver)
     t2 = time.time()
 
     ev = spark.read.parquet(silver)

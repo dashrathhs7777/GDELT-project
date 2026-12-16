@@ -5,7 +5,7 @@ records and distinct events per country-day (src/gdelt_pulse/pipeline/near_dupes
 rebuilds the weekly pulse from distinct events and compares it with the pulse from records.
 
   python scripts/near_duplicates.py            # writes data/processed/country_day_distinct.parquet
-                                               # and reports/near_duplicates.md
+                                               # and docs/results/near_duplicates.md
 The Spark job computes the same distinct counts into gold/country_day (columns *_distinct);
 tests/test_spark.py checks that the two agree.
 """
@@ -84,7 +84,7 @@ def report(t, w_rec, w_dis, secs, files) -> str:
     lines += ["", "Reading this: a high correlation and a stable top list mean the findings do not hinge on "
               "duplicate coverage; a place whose share moves a lot between the two versions is one where a "
               "few heavily reported events drive the record counts. The interface still shows record-based "
-              "figures; switching it to distinct events is listed in `collab/PLAN.md`.", "",
+              "figures; switching it to distinct events is listed in `docs/project/PLAN.md`.", "",
               "Limits: the rule is strict (an event coded with a slightly different actor or place name is not "
               "merged) and also loose (two genuinely separate protests by the same groups in the same city on "
               "the same day are merged). It is a measure of redundancy, not a ground truth.", ""]
@@ -105,5 +105,5 @@ if __name__ == "__main__":
     t.to_parquet(out / "country_day_distinct.parquet", index=False)
     w_rec, w_dis = build(as_country_day(t, False)), build(as_country_day(t, True))
     w_dis.to_parquet(out / "country_week_distinct.parquet", index=False)
-    (ROOT / "reports" / "near_duplicates.md").write_text(report(t, w_rec, w_dis, secs, len(files)))
-    print((ROOT / "reports" / "near_duplicates.md").read_text())
+    (ROOT / "docs" / "results" / "near_duplicates.md").write_text(report(t, w_rec, w_dis, secs, len(files)))
+    print((ROOT / "docs" / "results" / "near_duplicates.md").read_text())

@@ -94,7 +94,9 @@ case "$1" in
     LOG_DIR="$GP_HOME/logs/kafka" kafka-server-start.sh -daemon "$cfg" ;;
   kafka-stop) kafka-server-stop.sh ;;
   cassandra-start)
-    CASSANDRA_LOG_DIR="$GP_HOME/logs/cassandra" cassandra -p "$GP_HOME/cassandra.pid" >/dev/null ;;
+    mkdir -p "$GP_HOME/logs/cassandra"  # stderr to a file: an inherited terminal would never close
+    CASSANDRA_LOG_DIR="$GP_HOME/logs/cassandra" cassandra -p "$GP_HOME/cassandra.pid" \
+      >/dev/null 2>>"$GP_HOME/logs/cassandra/start.log" ;;
   cassandra-stop) [ -f "$GP_HOME/cassandra.pid" ] && kill "$(cat "$GP_HOME/cassandra.pid")" ;;
   status) jps -l 2>/dev/null | grep -v Jps || echo "no JVM services running" ;;
   *) echo "usage: stack.sh install|hdfs-start|hdfs-stop|kafka-start|kafka-stop|cassandra-start|cassandra-stop|status|env" ;;

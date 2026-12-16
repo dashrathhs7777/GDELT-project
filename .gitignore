@@ -36,3 +36,6 @@ Thumbs.db
 # Build and lint caches
 *.egg-info/
 .ruff_cache/
+
+# Optional extra years kept apart from the main two-year slice
+data/extension_*/

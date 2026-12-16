@@ -1,0 +1,71 @@
+erDiagram
+    RAW_EVENT ||--o| SILVER_EVENT : "cleaned into"
+    SILVER_EVENT }o--|| COUNTRY_DAY : "counted into"
+    COUNTRY_DAY }o--|| COUNTRY_WEEK : "summed into"
+    COUNTRY_WEEK ||--|| FEATURE_PANEL : "features for"
+    COUNTRY_DAY ||--|| CASSANDRA_COUNTRY_DAY : "loaded into"
+    SILVER_EVENT }o--|| TOP_EVENTS : "ranked into"
+    RAW_EVENT {
+        bigint GLOBALEVENTID
+        string SQLDATE
+        string EventRootCode
+        string ActionGeo_CountryCode
+        string DATEADDED
+        string SOURCEURL
+        string other_52_columns
+    }
+    SILVER_EVENT {
+        bigint id PK
+        date date
+        string month "partition"
+        string country "FIPS"
+        string root "CAMEO 01-20"
+        string group "protest conflict cooperation other"
+        double goldstein
+        double tone
+        int mentions
+        string url
+        string event_key "near-duplicate key"
+    }
+    COUNTRY_DAY {
+        string country PK
+        date date PK
+        bigint protest
+        bigint conflict
+        bigint cooperation
+        bigint other
+        bigint total_events
+        double sum_goldstein
+        double sum_tone
+        bigint sum_articles
+        bigint distinct_events
+    }
+    COUNTRY_WEEK {
+        string country PK
+        date week PK "Monday"
+        bigint total_events
+        double protest_share
+        double protest_z "robust z"
+    }
+    FEATURE_PANEL {
+        string country PK
+        date week PK
+        double lags_1_to_4
+        double rolling_means
+        double neighbour_share
+        double log_pop
+        double spike "M2 label"
+    }
+    CASSANDRA_COUNTRY_DAY {
+        text country "partition key"
+        date date "clustering key"
+        bigint protest
+        bigint total_events
+    }
+    TOP_EVENTS {
+        string country
+        date date
+        string url
+        int mentions
+        int rank "1-3"
+    }

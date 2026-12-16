@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Globe · Civilization Pulse</title>
+<meta name="description" content="One week of GDELT events on a globe, each at the coordinate GDELT geocoded from the article.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2315191e'/%3E%3Ccircle cx='8' cy='8' r='2.2' fill='%23e8593f'/%3E%3C/svg%3E">
+<script type="importmap">{ "imports": { "three": "/static/vendor/three.module.min.js" } }</script>
+<style>
+@font-face { font-family: "Archivo"; src: url("/static/fonts/archivo-latin-var.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root {
+  color-scheme: dark;
+  --night: #0f1316; --panel: #171c20; --line: #2a3237;
+  --snow: #eef1f3; --snow-2: #b9c1c7; --snow-3: #949fa7;
+  --land: #8796a1; --protest: #f2a33a; --conflict: #ef5b4f; --focus: #86b6ef;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: radial-gradient(circle at 50% 50%, #1d2b38 0, #121a21 32%, var(--night) 62%); color: var(--snow); font-family: "Archivo", system-ui, sans-serif; overflow: hidden; }
+canvas { display: block; cursor: grab; touch-action: none; }
+canvas.drag { cursor: grabbing; }
+a { color: var(--focus); }
+.top { position: fixed; inset: 0 0 auto 0; display: flex; gap: 18px; align-items: baseline; padding: 18px 22px; pointer-events: none; z-index: 3; flex-wrap: wrap; }
+.top > * { pointer-events: auto; }
+.brand { font-weight: 700; font-stretch: 112%; letter-spacing: .01em; font-size: 15px; color: var(--snow); text-decoration: none; }
+.nav a { color: var(--snow-3); text-decoration: none; font-size: 13px; margin-right: 14px; }
+.nav a:hover { color: var(--snow); }
+.intro { position: fixed; left: 22px; top: 64px; max-width: 360px; z-index: 3; }
+.intro h1 { font-size: clamp(22px, 2.6vw, 32px); line-height: 1.1; margin: 0 0 10px; font-weight: 650; font-stretch: 108%; }
+.intro p { color: var(--snow-2); font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { background: transparent; color: var(--snow-2); border: 0; padding: 7px 12px; font: 500 13px "Archivo"; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--snow); color: var(--night); }
+.legend { margin-top: 14px; display: grid; gap: 6px; font-size: 12px; color: var(--snow-3); }
+.legend span { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+.figs { position: fixed; left: 22px; bottom: 20px; z-index: 3; font-size: 12px; color: var(--snow-3); line-height: 1.6; max-width: 380px; }
+.figs b { color: var(--snow); font-weight: 600; }
+aside { position: fixed; right: 16px; top: 64px; bottom: 16px; width: min(380px, calc(100vw - 32px)); background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--line); border-radius: 12px; padding: 18px; overflow-y: auto; z-index: 4; transform: translateX(calc(100% + 24px)); transition: transform .25s ease; }
+aside.open { transform: none; }
+aside h2 { margin: 0 0 4px; font-size: 22px; font-weight: 650; }
+aside .sub { color: var(--snow-3); font-size: 13px; margin-bottom: 14px; }
+aside .close { position: absolute; right: 12px; top: 10px; background: none; border: 0; color: var(--snow-3); font-size: 22px; cursor: pointer; }
+.z { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.z div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.z small { display: block; color: var(--snow-3); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.z strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.story { border-top: 1px solid var(--line); padding: 10px 0; font-size: 13px; line-height: 1.45; }
+.story .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.story .k.protest { color: var(--protest); } .story .k.conflict { color: var(--conflict); } .story .k.other { color: var(--snow-3); }
+.story .meta { color: var(--snow-3); font-size: 12px; }
+.story a { word-break: break-all; font-size: 12px; }
+#tip { position: fixed; z-index: 5; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 12px; color: var(--snow); display: none; max-width: 260px; }
+.label { position: fixed; z-index: 2; font-size: 12px; font-weight: 600; color: var(--snow); pointer-events: auto; cursor: pointer; background: none; border: 0; padding: 2px 4px; font-family: inherit; transform: translate(8px, -50%); text-shadow: 0 0 4px #000, 0 0 2px #000; white-space: nowrap; }
+.label:hover, .label:focus-visible { text-decoration: underline; outline: none; }
+.top5 { margin-top: 16px; font-size: 12px; color: var(--snow-3); }
+.top5 ol { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.top5 button { background: none; border: 0; padding: 0; color: var(--snow-2); font: 500 13px "Archivo"; cursor: pointer; }
+.top5 button:hover { color: var(--snow); text-decoration: underline; }
+.top5 b { color: var(--protest); font-weight: 600; font-variant-numeric: tabular-nums; }
+.label small { color: var(--protest); font-weight: 500; margin-left: 4px; }
+@media (max-width: 760px) { .intro { max-width: calc(100vw - 44px); } .intro p { display: none; } .figs { display: none; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="brand" href="/">Civilization Pulse</a>
+  <nav class="nav"><a href="/">Weekly grid</a><a href="/story">Story</a><a href="/eda">Raw data</a><a href="/pipeline">How it works</a></nav>
+</div>
+
+<div class="intro">
+  <h1>The week of <span id="wk">…</span>, on the globe</h1>
+  <p>Every dot is real: the coordinate GDELT geocoded from the news article. Land is not drawn, it appears from where the news happens. Spikes mark places whose share of <span id="mname">protest</span> was far above their own usual level.</p>
+  <div class="seg" role="group" aria-label="Measure">
+    <button data-m="protest" aria-pressed="true">Protest</button>
+    <button data-m="conflict" aria-pressed="false">Conflict</button>
+  </div>
+  <div class="legend">
+    <div><span style="background:var(--land)"></span>events reported (1° cell)</div>
+    <div><span id="lgdot" style="background:var(--protest)"></span>cells where <i id="lgname">protest</i> is a large share</div>
+    <div><span style="background:#fff"></span>most-mentioned stories (click one)</div>
+  </div>
+  <div class="top5">Most unusual places this week (click to open)<ol id="top5"></ol></div>
+</div>
+
+<div class="figs" id="figs"></div>
+<div id="tip"></div>
+<div id="labels"></div>
+
+<aside id="panel" aria-live="polite">
+  <button class="close" aria-label="Close">×</button>
+  <div id="pbody"></div>
+</aside>
+
+<script type="module">
+import * as THREE from "three";
+
+const data = await (await fetch("/static/globe/data.json")).json();
+const fmt = n => n.toLocaleString("en");
+const wk = new Date(data.week + "T00:00:00Z");
+document.getElementById("wk").textContent = wk.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+document.getElementById("figs").innerHTML =
+  `<b>${fmt(data.rows)}</b> raw GDELT rows that week · <b>${fmt(data.located)}</b> with a coordinate · <b>${fmt(data.cells.length)}</b> 1° cells · drag to turn, scroll to zoom`;
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL = { land: new THREE.Color(css("--land")), protest: new THREE.Color(css("--protest")), conflict: new THREE.Color(css("--conflict")) };
+
+// ---------- scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+let dist = 3.6;
+const world = new THREE.Group(); scene.add(world);
+
+const R = 1;
+const toVec = (lat, lon, r = R) => {
+  const p = THREE.MathUtils.degToRad(90 - lat), t = THREE.MathUtils.degToRad(lon + 180);
+  return new THREE.Vector3(-r * Math.sin(p) * Math.cos(t), r * Math.cos(p), r * Math.sin(p) * Math.sin(t));
+};
+
+// ocean sphere + soft rim
+world.add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.995, 96, 64), new THREE.MeshBasicMaterial({ color: 0x19232c })));
+
+// graticule every 30 degrees
+const grat = new THREE.Group();
+const gm = new THREE.LineBasicMaterial({ color: 0x24303a });
+for (let lat = -60; lat <= 60; lat += 30) { const pts = []; for (let lon = -180; lon <= 180; lon += 4) pts.push(toVec(lat, lon, R * 1.001)); grat.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gm)); }
+for (let lon = -180; lon < 180; lon += 30) { const pts = []; for (let lat = -90; lat <= 90; lat += 4) pts.push(toVec(lat, lon, R * 1.001)); grat.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gm)); }
+world.add(grat);
+
+// round point sprites
+const dotTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "#fff"); r.addColorStop(0.55, "#fff"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.beginPath(); g.arc(32, 32, 32, 0, 7); g.fill(); return new THREE.CanvasTexture(c); })();
+
+// ---------- event cells (the "map") ----------
+const maxLog = Math.log1p(Math.max(...data.cells.map(c => c[2])));
+const cellGeo = new THREE.BufferGeometry();
+cellGeo.setAttribute("position", new THREE.Float32BufferAttribute(data.cells.flatMap(c => toVec(c[0], c[1], R * 1.003).toArray()), 3));
+cellGeo.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(data.cells.length * 3), 3));
+cellGeo.setAttribute("size", new THREE.Float32BufferAttribute(data.cells.map(c => 0.016 + 0.036 * Math.log1p(c[2]) / maxLog), 1));
+const pointMat = new THREE.ShaderMaterial({
+  uniforms: { tex: { value: dotTex }, scale: { value: 1 } }, transparent: true, depthWrite: false, vertexColors: true,
+  vertexShader: "attribute float size; varying vec3 vC; uniform float scale; void main(){ vC = color; vec4 mv = modelViewMatrix*vec4(position,1.); gl_PointSize = size*scale/-mv.z; gl_Position = projectionMatrix*mv; }",
+  fragmentShader: "uniform sampler2D tex; varying vec3 vC; void main(){ vec4 t = texture2D(tex, gl_PointCoord); if (t.a < .05) discard; gl_FragColor = vec4(vC, t.a); }",
+});
+world.add(new THREE.Points(cellGeo, pointMat));
+
+// ---------- stories (white dots) ----------
+const stories = data.stories.map(s => ({ ...s, v: toVec(s.lat, s.lon, R * 1.006) }));
+const sGeo = new THREE.BufferGeometry();
+sGeo.setAttribute("position", new THREE.Float32BufferAttribute(stories.flatMap(s => s.v.toArray()), 3));
+sGeo.setAttribute("color", new THREE.Float32BufferAttribute(stories.flatMap(() => [1, 1, 1]), 3));
+sGeo.setAttribute("size", new THREE.Float32BufferAttribute(stories.map(() => 0.042), 1));
+world.add(new THREE.Points(sGeo, pointMat));
+
+// ---------- spikes for unusual places ----------
+const spikes = new THREE.Group(); world.add(spikes);
+let measure = "protest", spikeList = [];
+const labelsEl = document.getElementById("labels");
+
+function applyMeasure(m) {
+  measure = m;
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === m));
+  document.getElementById("mname").textContent = m; document.getElementById("lgname").textContent = m;
+  document.getElementById("lgdot").style.background = `var(--${m})`;
+  // recolour cells: grey, blending to the measure's colour where its share is high
+  const col = cellGeo.attributes.color, idx = m === "protest" ? 3 : 4, ref = m === "protest" ? 0.12 : 0.35, tmp = new THREE.Color();
+  data.cells.forEach((c, i) => { const share = c[idx] / c[2]; const w = c[2] >= 15 ? Math.min(1, share / ref) : 0; tmp.copy(COL.land).lerp(COL[m], w); col.setXYZ(i, tmp.r, tmp.g, tmp.b); });
+  col.needsUpdate = true;
+  // spikes: places at least 2 robust z above their own usual level
+  spikes.clear(); labelsEl.innerHTML = "";
+  spikeList = data.places.filter(p => (p[m + "_z"] ?? 0) >= 2 && p.events >= 100).sort((a, b) => b[m + "_z"] - a[m + "_z"]);
+  const mat = new THREE.MeshBasicMaterial({ color: COL[m] });
+  spikeList.forEach((p, i) => {
+    const h = 0.04 + 0.32 * Math.min(1, p[m + "_z"] / 20);
+    const geo = new THREE.CylinderGeometry(0.004, 0.009, h, 8); geo.translate(0, h / 2, 0);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(toVec(p.lat, p.lon)); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), mesh.position.clone().normalize());
+    spikes.add(mesh);
+    p.tip = toVec(p.lat, p.lon, R + h);
+    if (i < 6) { const el = document.createElement("button"); el.className = "label"; el.onclick = () => openPlace(p); el.innerHTML = `${p.name}<small>+${p[m + "_z"].toFixed(1)}</small>`; labelsEl.append(el); p.el = el; } else p.el = null;
+  });
+  document.getElementById("top5").innerHTML = "";
+  spikeList.slice(0, 5).forEach(p => { const li = document.createElement("li"); const b = document.createElement("button");
+    b.innerHTML = `${p.name} <b>+${p[m + "_z"].toFixed(1)}</b>`; b.onclick = () => { openPlace(p); turnTo(p); }; li.append(b); document.getElementById("top5").append(li); });
+  document.querySelectorAll(".top5 b").forEach(b => b.style.color = `var(--${m})`);
+}
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => applyMeasure(b.dataset.m));
+
+// ---------- interaction: drag to rotate, wheel to zoom, idle spin ----------
+let rotY = THREE.MathUtils.degToRad(-30), rotX = 0.25, vY = 0, dragging = false, last = null, idle = 0, moved = 0;
+const cv = renderer.domElement;
+cv.addEventListener("pointerdown", e => { dragging = true; moved = 0; last = [e.clientX, e.clientY]; try { cv.setPointerCapture(e.pointerId); } catch {} cv.classList.add("drag"); });
+cv.addEventListener("pointermove", e => {
+  if (dragging) { const dx = e.clientX - last[0], dy = e.clientY - last[1]; moved += Math.abs(dx) + Math.abs(dy);
+    vY = dx * 0.005; rotY += vY; rotX = THREE.MathUtils.clamp(rotX + dy * 0.005, -1.2, 1.2); last = [e.clientX, e.clientY]; idle = 0; }
+  hover(e);
+});
+cv.addEventListener("pointerup", e => { dragging = false; cv.classList.remove("drag"); if (moved < 5) click(e); });
+cv.addEventListener("wheel", e => { e.preventDefault(); dist = THREE.MathUtils.clamp(dist * (1 + Math.sign(e.deltaY) * 0.08), 1.5, 6); idle = 0; }, { passive: false });
+
+// pick the nearest visible story or spike in screen space
+
+const proj = v => { const w = v.clone().applyMatrix4(world.matrixWorld); const facing = w.clone().normalize().dot(camera.position.clone().normalize()) > 0.15;
+  const s = w.project(camera); return { x: (s.x + 1) / 2 * innerWidth, y: (1 - s.y) / 2 * innerHeight, facing }; };
+function pick(e) {
+  let best = null, bd = 14;
+  spikeList.forEach(p => { const s = proj(p.tip); const d = Math.hypot(s.x - e.clientX, s.y - e.clientY); if (s.facing && d < bd + 6) { bd = d - 6; best = { type: "place", p }; } });
+  stories.forEach(s => { const q = proj(s.v); const d = Math.hypot(q.x - e.clientX, q.y - e.clientY); if (q.facing && d < bd) { bd = d; best = { type: "story", s }; } });
+  return best;
+}
+const tip = document.getElementById("tip");
+function hover(e) {
+  if (dragging) { tip.style.display = "none"; return; }
+  const h = pick(e);
+  if (!h) { tip.style.display = "none"; cv.style.cursor = ""; return; }
+  cv.style.cursor = "pointer";
+  tip.innerHTML = h.type === "place" ? `<b>${h.p.name}</b><br>${measure} +${h.p[measure + "_z"].toFixed(1)} vs its own normal` : `<b>${h.s.action}</b> · ${h.s.place.split(",")[0]}<br>${fmt(h.s.mentions)} mentions`;
+  tip.style.display = "block"; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 10 + "px";
+}
+
+const panel = document.getElementById("panel"), pbody = document.getElementById("pbody");
+panel.querySelector(".close").onclick = () => panel.classList.remove("open");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const storyHTML = s => `<div class="story"><div class="k ${s.kind}">${esc(s.action)} · ${s.date.slice(6)}/${s.date.slice(4, 6)}</div>
+  ${esc([s.a1, s.a2].filter(Boolean).join(" → ") || "—")}<div class="meta">${esc(s.place)} · ${fmt(s.mentions)} mentions · ${s.lat.toFixed(2)}, ${s.lon.toFixed(2)}</div>
+  <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a></div>`;
+function click(e) { const h = pick(e); if (!h) return; h.type === "story" ? openStory(h.s) : openPlace(h.p); }
+function openStory(s) { const h = { s };
+    pbody.innerHTML = `<h2>${esc(h.s.action)}</h2><div class="sub">${esc(h.s.place)}</div>${storyHTML(h.s)}`;
+  panel.classList.add("open");
+}
+function openPlace(p) {
+    const own = stories.filter(s => s.cc === p.cc);
+    const z = k => p[k + "_z"] == null ? "–" : (p[k + "_z"] >= 0 ? "+" : "") + p[k + "_z"].toFixed(1);
+    pbody.innerHTML = `<h2>${esc(p.name)}</h2><div class="sub">${fmt(p.events)} events that week · scores are robust z against this place's own past</div>
+      <div class="z"><div><small>Protest</small><strong>${z("protest")}</strong><br><small>${(p.protest_share * 100).toFixed(1)}% of events</small></div>
+      <div><small>Conflict</small><strong>${z("conflict")}</strong><br><small>${(p.conflict_share * 100).toFixed(1)}% of events</small></div></div>
+      ${own.length ? own.map(storyHTML).join("") : `<p class="sub">None of the week's ${stories.length} most-mentioned stories are located here.</p>`}
+      <p class="sub" style="margin-top:14px"><a href="/#${p.cc}">Open ${esc(p.name)} in the weekly grid →</a></p>`;
+  panel.classList.add("open");
+}
+function turnTo(p) {
+  const v = toVec(p.lat, p.lon), e = new THREE.Euler(); let best = -2;
+  for (let y = 0; y < 360; y += 1) { e.set(0.3, THREE.MathUtils.degToRad(y), 0); const z = v.clone().applyEuler(e).z; if (z > best) { best = z; target = THREE.MathUtils.degToRad(y); } }
+  idle = -600;
+}
+let target = null;
+applyMeasure("protest");
+
+// start facing the biggest spike: search the rotation that brings it to the front
+if (spikeList[0]) {
+  const v = toVec(spikeList[0].lat, spikeList[0].lon), e = new THREE.Euler(); let best = -2;
+  for (let y = 0; y < 360; y += 1) { e.set(0.3, THREE.MathUtils.degToRad(y), 0); const z = v.clone().applyEuler(e).z; if (z > best) { best = z; rotY = THREE.MathUtils.degToRad(y); } }
+  rotX = 0.3;
+}
+
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); pointMat.uniforms.scale.value = innerHeight * renderer.getPixelRatio() * 1.2; }
+addEventListener("resize", resize); resize();
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+renderer.setAnimationLoop(() => {
+  idle++;
+  if (target !== null && !dragging) { let d = ((target - rotY) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; rotY += d * 0.08; rotX += (0.3 - rotX) * 0.08; if (Math.abs(d) < 0.002) target = null; }
+  if (!dragging) { vY *= 0.94; rotY += vY + (idle > 240 && !reduce ? 0.0012 : 0); }
+  world.rotation.set(rotX, rotY, 0);
+  camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0);
+  world.updateMatrixWorld();
+  spikeList.forEach(p => { if (!p.el) return; const s = proj(p.tip); p.el.style.display = s.facing ? "" : "none"; p.el.style.left = s.x + "px"; p.el.style.top = s.y + "px"; });
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

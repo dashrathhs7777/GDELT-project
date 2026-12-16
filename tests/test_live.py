@@ -71,3 +71,30 @@ def test_poll_sends_new_file_once_and_checks_md5(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="MD5"):
         live.poll_once(state, lambda k, v: None)
     assert state.data["last_url"] == url and state.data["files"] == 1
+
+
+def test_earlier_urls_step_back_15_minutes_oldest_first():
+    url = "http://data.gdeltproject.org/gdeltv2/20261215000000.export.CSV.zip"
+    assert [u.rsplit("/", 1)[1][:14] for u in live.earlier_urls(url, 3)] == \
+        ["20261214231500", "20261214233000", "20261214234500"]  # crosses midnight
+
+
+def test_backfill_sends_older_files_and_skips_missing_ones(monkeypatch):
+    newest = "http://data.gdeltproject.org/gdeltv2/20241124120000.export.CSV.zip"
+    older = live.earlier_urls(newest, 2)
+    body = make_zip([as_v2(V1)])
+
+    class Missing(R):
+        status_code = 404
+
+    def get(u, **k):
+        if u == live.LASTUPDATE:
+            return R(text=f"1 {'0' * 32} {newest}\n")
+        r = Missing() if u == older[0] else R(content=body)  # GDELT skips a file now and then
+        r.status_code = getattr(r, "status_code", 200)
+        return r
+
+    monkeypatch.setattr(live.requests, "get", get)
+    sent = []
+    assert live.backfill(lambda k, v: sent.append(k), n=2) == 1
+    assert sent == ["1167044543"]  # the newest file is left to poll_once

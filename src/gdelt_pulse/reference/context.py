@@ -7,7 +7,7 @@ Sources (fetched by scripts/fetch_context.py into data/external/, provenance in 
   country-borders.csv github.com/geodatasource/country-borders   land borders, ISO alpha-2 pairs
 
 GDELT places use FIPS 10-4 codes; the World Bank uses ISO alpha-3. The crosswalk is by code,
-not by name. Indicators follow the "look backwards only" rule in docs/PROPOSAL.md: a week in
+not by name. Indicators follow the "look backwards only" rule in docs/explanation/proposal.md: a week in
 year Y gets the latest value from year Y-1 or earlier.
 """
 from __future__ import annotations

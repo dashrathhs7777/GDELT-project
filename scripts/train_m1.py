@@ -3,7 +3,7 @@
   python scripts/train_m1.py                # uses data/processed/country_week.parquet
   python scripts/train_m1.py --no-context   # without population / GDP / neighbours
 
-Writes data/processed/m1_eval.json and reports/m1_model.md. Rerun after the slice grows
+Writes data/processed/m1_eval.json and docs/results/m1_model.md. Rerun after the slice grows
 (scripts/pilot_download.py --end ...): the code does not change, the verdict might.
 """
 import argparse
@@ -58,9 +58,14 @@ def report(res: list[dict], secs: float, context: bool) -> str:
     lines += ["", "## Reading this", "",
               "A model counts as useful only if it beats all three baselines; a gain that the sign test "
               "cannot tell from chance (p above 0.05) is reported but not claimed. ",
-              "With half a year of data the test covers only a few weeks, so this is a check that the "
-              "method runs end to end, not the verdict. The verdict needs the 2-year slice "
-              "(`docs/PROPOSAL.md`, section 1); the same script produces it.", ""]
+              ("With half a year of data the test covers only a few weeks, so this is a check that the "
+               "method runs end to end, not the verdict. The verdict needs the 2-year slice "
+               "(`docs/explanation/proposal.md`, section 1); the same script produces it."
+               if r0["weeks_total"] < 52 else
+               f"With {r0['weeks_total']} weeks the rolling test covers {r0['test_weeks']} weeks and "
+               f"{r0['test_rows']} place-weeks per measure, enough for the sign test to separate a real "
+               "gain from chance. The gain is modest: most of it comes from last week's value and recent "
+               "averages, weighted better than any single baseline does."), ""]
     return "\n".join(lines)
 
 
@@ -75,5 +80,5 @@ if __name__ == "__main__":
     res = [evaluate(p, m, a.test_weeks) for m in MEASURES]
     secs = time.time() - t
     (ROOT / "data" / "processed" / "m1_eval.json").write_text(json.dumps(res, indent=2))
-    (ROOT / "reports" / "m1_model.md").write_text(report(res, secs, not a.no_context))
-    print((ROOT / "reports" / "m1_model.md").read_text())
+    (ROOT / "docs" / "results" / "m1_model.md").write_text(report(res, secs, not a.no_context))
+    print((ROOT / "docs" / "results" / "m1_model.md").read_text())

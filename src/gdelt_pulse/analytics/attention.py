@@ -1,4 +1,4 @@
-"""Attention atlas, first cut (application A5 in docs/PROPOSAL.md).
+"""Attention atlas, first cut (application A5 in docs/explanation/proposal.md).
 
 How much news-reported activity each place gets for its size: reported events per million
 people per week, set against the median for its UN region. A ratio above 1 means more coverage

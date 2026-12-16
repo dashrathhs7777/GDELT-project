@@ -7,7 +7,7 @@ Target: a country's share of conflict / protest / cooperation events next week.
 
 Train on the earlier weeks, test on the last TEST_WEEKS weeks. No future information is
 used: every feature is a lag. With one half-year of data this is a sanity check of the
-method, not evidence of forecasting skill; larger models are in docs/PROPOSAL.md.
+method, not evidence of forecasting skill; larger models are in docs/explanation/proposal.md.
 """
 from __future__ import annotations
 

@@ -1,0 +1,21 @@
+sequenceDiagram
+    autonumber
+    participant P as Producer<br/>(kafka_replay.py / gdelt_live.py)
+    participant K as Kafka<br/>gdelt.events (4 partitions)
+    participant S as Spark Structured Streaming<br/>run_stream.py
+    participant C as Cassandra<br/>gdelt.country_day_stream / _live
+    participant B as Batch gold<br/>country_day
+    loop every file (replay) or every 15 min (live)
+        P->>K: one message per event row (TSV)
+    end
+    loop each micro-batch
+        S->>K: poll from last committed offset
+        K-->>S: new rows
+        S->>S: parse, apply cleaning rules,<br/>drop IDs seen in last 8 days
+        S->>S: update running counts per (country, date)
+        S->>C: upsert changed rows
+        S->>S: commit offsets + state checkpoint
+    end
+    Note over S,C: 960,005 rows, 10 micro-batches, 34 s
+    C->>B: compare a complete day (after 7-day lag)
+    B-->>C: 7 Jul 2025: 223 places x 4 counts, 0 differ

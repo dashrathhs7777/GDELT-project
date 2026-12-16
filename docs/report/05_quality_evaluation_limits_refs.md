@@ -18,7 +18,7 @@ The GDELT 1.0 event archive is produced by automated machine coding of news repo
 
 The central confound is that the number of recorded events of any type grows and shrinks with total news volume. A rise in raw protest counts in a country-month may reflect only an increase in overall reporting. To separate the two, the aggregation step computes `total_events` per country-month and expresses each category as a share (`protest_share`, `conflict_share`, `cooperation_share`), that is, category count divided by total events for the same country and month. Shares answer a different question from counts: they describe the composition of reported activity, not its absolute level.
 
-Normalization is not a complete remedy. Shares are themselves affected by compositional effects (a surge in one category lowers the shares of the others), by small denominators in low-coverage countries (which yield volatile shares), and by the possibility that coverage shifts are themselves category-specific, for example conflict being covered more intensively than cooperation. The analysis therefore reports raw counts and shares side by side, and treats low-volume country-months with caution, for instance through a minimum-volume threshold (chosen after inspecting the distribution: a week is scored only with at least 1,000 events, and a place needs 12 such weeks; at a 200-event cutoff the top "anomalies" were Grenada and Luxembourg, see `conversations/DECISIONS.md`).
+Normalization is not a complete remedy. Shares are themselves affected by compositional effects (a surge in one category lowers the shares of the others), by small denominators in low-coverage countries (which yield volatile shares), and by the possibility that coverage shifts are themselves category-specific, for example conflict being covered more intensively than cooperation. The analysis therefore reports raw counts and shares side by side, and treats low-volume country-months with caution, for instance through a minimum-volume threshold (chosen after inspecting the distribution: a week is scored only with at least 1,000 events, and a place needs 12 such weeks; at a 200-event cutoff the top "anomalies" were Grenada and Luxembourg, see `docs/project/decision-log.md`).
 
 ### 6.4 Temporal leakage and the chronological split
 
@@ -30,7 +30,7 @@ Three commitments follow from the above. First, outputs are described as reporte
 
 ## 7. Evaluation Plan and Benchmark Methodology
 
-All numbers in this section are placeholders. No benchmark has yet been executed (the repository's `reports/benchmarks.md` contains only an empty template), and every figure will be filled from measured runs.
+All numbers in this section are placeholders. No benchmark has yet been executed (the repository's `docs/results/benchmarks.md` contains only an empty template), and every figure will be filled from measured runs.
 
 ### 7.1 Data and processing measurements
 
@@ -58,7 +58,7 @@ The forecasting target is the next-month value, for example `protest_share`, per
 | 12 months | not run | | | | | | |
 | 24 months | not run (download blocked from the build sandbox; run `scripts/pilot_download.py --end 2025-12-31` locally) | | | | | | |
 
-**Table 2. Engine runtime (single runs, warm, one node; `reports/benchmarks.md`).**
+**Table 2. Engine runtime (single runs, warm, one node; `docs/results/benchmarks.md`).**
 
 | Slice | Engine | Task | Seconds | Rows/s | Output matches |
 | --- | --- | --- | ---: | ---: | --- |
@@ -66,9 +66,9 @@ The forecasting target is the next-month value, for example `protest_share`, per
 | 6 months | Spark `local[4]` | same count | 87.5 | about 267,000 | 5,858 keys, 0 differ |
 | 6 months | pandas, one core | place-day counts | 90.5 | about 258,000 | 40,419 rows, 0 differ |
 
-The scaling series (larger slices, repeated cold and warm runs, more cores or nodes) is still to do; see `docs/PROPOSAL.md`, section 2.1.
+The scaling series (larger slices, repeated cold and warm runs, more cores or nodes) is still to do; see `docs/explanation/proposal.md`, section 2.1.
 
-**Table 3. Next-week share forecast, mean absolute error in percentage points (rolling origin over the last 8 weeks from 2024-05-06; 89 places; `reports/m1_model.md`).**
+**Table 3. Next-week share forecast, mean absolute error in percentage points (rolling origin over the last 8 weeks from 2024-05-06; 89 places; `docs/results/m1_model.md`).**
 
 | Method | Protest | Conflict | Cooperation | Conflict MAE / persistence |
 | --- | ---: | ---: | ---: | ---: |

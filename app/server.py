@@ -8,7 +8,9 @@ Run: python -m uvicorn app.server:app --port 8000     (from the project root)
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -20,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from gdelt_pulse.analytics.pulse import MEASURES, MIN_WEEK_EVENTS  # noqa: E402
-from gdelt_pulse.pipeline.schema import ROOT_NAMES  # noqa: E402
+from gdelt_pulse.pipeline.schema import ALL_COLUMNS, ROOT_NAMES  # noqa: E402
 from gdelt_pulse.reference import countries  # noqa: E402
 
 GOLD = ROOT / "data" / "processed"
@@ -176,6 +178,246 @@ def events(country: str = Query(..., min_length=2, max_length=3), week: dt.date 
     for r in out:
         r["action"] = ROOT_NAMES.get(r["root"], "")
     return out
+
+
+SERVICES = {  # name -> local port; the stack binds everything to localhost
+    "HDFS NameNode": 9000, "HDFS DataNode": 9866, "Kafka": 9092, "Cassandra": 9042,
+}
+
+
+def _port_open(port: int) -> bool:
+    import socket
+    with socket.socket() as s:
+        s.settimeout(0.3)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def _hdfs_summary(path: str) -> dict | None:
+    """Live size of an HDFS directory via the NameNode's WebHDFS REST API (None if HDFS is down)."""
+    import urllib.request
+    url = f"http://127.0.0.1:9870/webhdfs/v1{path}?op=GETCONTENTSUMMARY"
+    try:
+        with urllib.request.urlopen(url, timeout=1.5) as r:
+            s = json.loads(r.read())["ContentSummary"]
+        return {"files": s["fileCount"], "bytes": s["length"]}
+    except Exception:
+        return None
+
+
+# ---------- live: the speed layer's output, read from Cassandra ----------
+# scripts/live_sql.py (or run_stream.py --live) keeps gdelt.country_day_live up to date from Kafka.
+LIVE_TABLE = "country_day_live"
+_cass = {"session": None}
+
+
+def _cassandra():
+    """One shared Cassandra session, opened on first use; 503 with a hint if Cassandra is down."""
+    if _cass["session"] is None:
+        if not _port_open(9042):
+            raise HTTPException(503, "Cassandra is not running: start it with scripts/live_demo.sh start")
+        from cassandra.cluster import Cluster
+        _cass["session"] = Cluster(["127.0.0.1"]).connect()
+    return _cass["session"]
+
+
+def _usual_shares() -> dict:
+    """Each place's median daily shares over the two-year history (same rule as live_sql's `usual`)."""
+    if "usual" not in _cass:
+        rs = rows("""SELECT country, median(conflict / total_events) AS conflict, median(protest / total_events) AS protest
+                     FROM country_day WHERE total_events >= 20 GROUP BY 1""")
+        _cass["usual"] = {r["country"]: r for r in rs}
+    return _cass["usual"]
+
+
+def _live_rows(sql: str, params=None) -> tuple[list, float]:
+    import time as _t
+    s = _cassandra()
+    t = _t.perf_counter()
+    try:
+        out = list(s.execute(sql, params or []))
+    except Exception as e:  # table not created yet, or Cassandra restarted under us
+        _cass["session"] = None
+        raise HTTPException(503, f"Cassandra query failed: {type(e).__name__}. Is the live stream running?") from e
+    return out, (_t.perf_counter() - t) * 1000
+
+
+@app.get("/api/live")
+def live():
+    """Today's places from the live table (a scan: fine for a few hundred rows), each against its usual level."""
+    rs, ms = _live_rows(f"SELECT country, date, total_events, conflict, protest, cooperation FROM gdelt.{LIVE_TABLE}")
+    if not rs:
+        return {"day": None, "places": [], "query_ms": round(ms, 1), "rows_scanned": 0, "feed": _feed_state()}
+    day = max(r.date for r in rs)
+    usual = _usual_shares()
+    places = []
+    for r in rs:
+        if r.date != day:
+            continue
+        u = usual.get(r.country) or {}
+        share = r.conflict / r.total_events if r.total_events else 0
+        places.append({"code": r.country, "name": countries.name(r.country), "events": r.total_events,
+                       "conflict": r.conflict, "protest": r.protest, "cooperation": r.cooperation,
+                       "conflict_share": share, "conflict_usual": u.get("conflict"),
+                       "times_usual": share / u["conflict"] if u.get("conflict") else None})
+    places.sort(key=lambda p: -p["events"])
+    return {"day": str(day), "places": places, "query_ms": round(ms, 1), "rows_scanned": len(rs), "feed": _feed_state()}
+
+
+@app.get("/api/live/{code}")
+def live_place(code: str):
+    """The query the table is designed for: every day of one place = one partition."""
+    rs, ms = _live_rows(f"SELECT date, total_events, conflict, protest, cooperation FROM gdelt.{LIVE_TABLE} WHERE country = %s",
+                        [code.upper()])
+    return {"code": code.upper(), "name": countries.name(code.upper()), "query_ms": round(ms, 2),
+            "cql": f"SELECT ... FROM gdelt.{LIVE_TABLE} WHERE country = '{code.upper()}'",
+            "days": [{"date": str(r.date), "events": r.total_events, "conflict": r.conflict, "protest": r.protest,
+                      "cooperation": r.cooperation} for r in rs]}
+
+
+def _feed_state() -> dict:
+    """Which GDELT 15-minute file the producer sent last (written by scripts/gdelt_live.py)."""
+    p = Path(os.environ.get("GP_HOME", Path.home() / ".local/share/gdelt-pulse")) / "run" / "live_state.json"
+    try:
+        s = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return {}
+    name = (s.get("last_url") or "").rsplit("/", 1)[-1]
+    stamp = f"{name[8:10]}:{name[10:12]} UTC, {name[6:8]}/{name[4:6]}" if len(name) >= 14 else None
+    return {"last_file": name, "last_file_time": stamp, "files": s.get("files"), "events_sent": s.get("rows")}
+
+
+@app.get("/live")
+def live_page():
+    return FileResponse(STATIC / "live.html")
+
+
+@app.get("/api/pipeline")
+def pipeline():
+    """Everything the 'How it works' page shows: measured results of the last run plus live status."""
+    live = {name: _port_open(port) for name, port in SERVICES.items()}
+    hdfs = {d: _hdfs_summary(f"/gdelt/{d}") for d in ("raw", "silver", "gold", "mr")} if live["HDFS NameNode"] else {}
+    return {
+        "quality": load_json("quality.json"),
+        "benchmarks": load_json("benchmarks.json"),
+        "engine_check": load_json("engine_check.json"),
+        "pandas_check": (load_json("timings.json") or {}).get("pandas_vs_spark"),
+        "stream": load_json("stream_check.json"),
+        "cassandra": load_json("cassandra_check.json"),
+        "m1": load_json("m1_eval.json"),
+        "m2": load_json("m2_eval.json"),
+        "forward": load_json("forward_2026.json"),
+        "scaling": load_json("scaling.json"),
+        "live": live,
+        "hdfs": hdfs,
+    }
+
+
+@app.get("/pipeline")
+def pipeline_page():
+    return FileResponse(STATIC / "pipeline.html")
+
+
+# ---------- raw-data EDA: one staged GDELT day, read straight from its .gz by DuckDB ----------
+STAGED = ROOT / "data" / "staged"
+KIND_SQL = """CASE WHEN EventRootCode = '14' THEN 'protest'
+  WHEN EventRootCode IN ('15','16','17','18','19','20') THEN 'conflict'
+  WHEN EventRootCode IN ('03','04','05','06','07','08') THEN 'cooperation' ELSE 'other' END"""
+
+
+@app.get("/api/eda/days")
+def eda_days():
+    return sorted(p.name[:8] for p in STAGED.glob("*.export.CSV.gz"))
+
+
+@functools.lru_cache(maxsize=6)
+def _eda(day: str) -> dict:
+    con = duckdb.connect(":memory:")
+    cols = ", ".join(f"'{c}': 'VARCHAR'" for c in ALL_COLUMNS)
+    con.execute(f"""CREATE TABLE ev AS SELECT * FROM read_csv(?, delim='\t', header=false, quote='',
+                    columns={{{cols}}}, ignore_errors=true)""", [str(STAGED / f"{day}.export.CSV.gz")])
+
+    def q(sql, params=None):
+        cur = con.execute(sql, params or [])
+        names = [c[0] for c in cur.description]
+        return [dict(zip(names, r, strict=True)) for r in cur.fetchall()]
+
+    n = q("SELECT count(*) AS n FROM ev")[0]["n"]
+    fill = q("SELECT " + ", ".join(f'count("{c}") AS "{c}"' for c in ALL_COLUMNS) + " FROM ev")[0]
+    uniq = q("SELECT " + ", ".join(f'approx_count_distinct("{c}") AS "{c}"' for c in ALL_COLUMNS) + " FROM ev")[0]
+    first = q("SELECT * FROM ev LIMIT 1")[0]
+    columns = [{"name": c, "filled": fill[c] / n, "unique": uniq[c], "example": (first[c] or "")[:48]}
+               for c in ALL_COLUMNS]
+    con.execute(f"""CREATE TABLE e AS SELECT *, {KIND_SQL} AS kind,
+        TRY_CAST(GoldsteinScale AS DOUBLE) AS gs, TRY_CAST(AvgTone AS DOUBLE) AS tone,
+        TRY_CAST(NumMentions AS INT) AS ment,
+        TRY_CAST(ActionGeo_Lat AS DOUBLE) AS lat, TRY_CAST(ActionGeo_Long AS DOUBLE) AS lon,
+        date_diff('day', TRY_STRPTIME(SQLDATE, '%Y%m%d'), TRY_STRPTIME(left(DATEADDED, 8), '%Y%m%d')) AS lag,
+        regexp_extract(SOURCEURL, 'https?://(?:www\\.)?([^/]+)', 1) AS site FROM ev""")
+    places = q("""SELECT ActionGeo_CountryCode AS code, count(*) AS n FROM e
+                  WHERE ActionGeo_CountryCode IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 12""")
+    for p in places:
+        p["name"] = countries.name(p["code"])
+    roots = q("SELECT EventRootCode AS code, count(*) AS n FROM e GROUP BY 1 ORDER BY 2 DESC LIMIT 12")
+    for r in roots:
+        r["name"] = ROOT_NAMES.get(r["code"], r["code"])
+    sample = q(f"""SELECT GLOBALEVENTID, SQLDATE, Actor1Name, EventCode, {KIND_SQL} AS kind, Actor2Name,
+                   ActionGeo_FullName, GoldsteinScale, NumMentions, AvgTone, SOURCEURL
+                   FROM ev USING SAMPLE 12 ROWS (reservoir, 7)""")
+    for r in sample:
+        r["action"] = ROOT_NAMES.get((r["EventCode"] or "")[:2], "")
+    examples = q("""SELECT * FROM ev WHERE Actor1Name IS NOT NULL AND Actor2Name IS NOT NULL
+                    AND ActionGeo_FullName IS NOT NULL ORDER BY TRY_CAST(NumMentions AS INT) DESC LIMIT 8""")
+    for x in examples:
+        x["action"] = ROOT_NAMES.get(x["EventRootCode"], "")
+    lag_days = q("""SELECT lag, count(*) AS n FROM e WHERE lag > 1 GROUP BY 1 ORDER BY 2 DESC LIMIT 5""")
+    nd = q("""SELECT 1 - count(DISTINCT (SQLDATE, Actor1Code, Actor2Code, EventCode, ActionGeo_FullName))
+              / count(*) AS r FROM e""")[0]["r"]
+    return {
+        "day": day, "rows": n, "columns": columns, "examples": examples, "sample": sample, "lag_days": lag_days,
+        "kinds": q("SELECT kind, count(*) AS n FROM e GROUP BY 1 ORDER BY 2 DESC"),
+        "quad": q("SELECT QuadClass AS code, count(*) AS n FROM e GROUP BY 1 ORDER BY 1"),
+        "roots": roots, "places": places,
+        "goldstein": q("SELECT round(gs) AS x, count(*) AS n FROM e WHERE gs IS NOT NULL GROUP BY 1 ORDER BY 1"),
+        "tone": q("""SELECT greatest(-15, least(15, floor(tone))) AS x, count(*) AS n FROM e
+                     WHERE tone IS NOT NULL GROUP BY 1 ORDER BY 1"""),
+        "mentions": q("""SELECT CASE WHEN ment <= 1 THEN '1' WHEN ment <= 3 THEN '2–3' WHEN ment <= 9 THEN '4–9'
+                         WHEN ment <= 30 THEN '10–30' WHEN ment <= 100 THEN '31–100' WHEN ment <= 1000 THEN '101–1,000'
+                         ELSE '1,000+' END AS x, min(ment) AS o, count(*) AS n FROM e WHERE ment IS NOT NULL
+                         GROUP BY 1 ORDER BY o"""),
+        "lag": q("""SELECT CASE WHEN lag <= 0 THEN 'same day' WHEN lag = 1 THEN '1 day' WHEN lag <= 7 THEN '2–7 days'
+                    WHEN lag <= 30 THEN '8–30 days' WHEN lag <= 365 THEN '1–12 months' ELSE 'over a year' END AS x,
+                    min(lag) AS o, count(*) AS n FROM e WHERE lag IS NOT NULL GROUP BY 1 ORDER BY o"""),
+        "sites": q("SELECT site, count(*) AS n FROM e WHERE site <> '' GROUP BY 1 ORDER BY 2 DESC LIMIT 10"),
+        "n_sites": q("SELECT count(DISTINCT site) AS n FROM e")[0]["n"],
+        "points": [[round(r["lat"], 1), round(r["lon"], 1), r["kind"]] for r in q(
+            """SELECT lat, lon, kind FROM e WHERE lat BETWEEN -90 AND 90 AND lon BETWEEN -180 AND 180
+               USING SAMPLE 15000 ROWS (reservoir, 3)""")],
+        "quality": {"no_place": 1 - fill["ActionGeo_CountryCode"] / n, "no_actor1": 1 - fill["Actor1Code"] / n,
+                    "no_actor2": 1 - fill["Actor2Code"] / n, "near_dup": nd,
+                    "late": q("SELECT avg((lag > 7)::INT) AS r FROM e")[0]["r"]},
+    }
+
+
+@app.get("/api/eda")
+def eda(day: str = Query(..., pattern=r"^\d{8}$")):
+    if not (STAGED / f"{day}.export.CSV.gz").exists():
+        raise HTTPException(404, f"no staged file for {day}")
+    return _eda(day)
+
+
+@app.get("/eda")
+def eda_page():
+    return FileResponse(STATIC / "eda.html")
+
+
+@app.get("/globe")
+def globe_page():
+    return FileResponse(STATIC / "globe.html")
+
+
+@app.get("/story")
+def story_page():
+    return FileResponse(STATIC / "story.html")
 
 
 @app.get("/")
