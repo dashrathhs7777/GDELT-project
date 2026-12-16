@@ -3,6 +3,8 @@
 The short version of [give-the-demo.md](give-the-demo.md): only the commands, with what to say
 in one line. Checked on 16 Dec 2026 with every service running.
 
+**Easiest: `scripts/demo.sh` runs this whole sheet step by step** (start at a step with `scripts/demo.sh 4`).
+
 ## Before you start (one terminal, stays open)
 
 ```bash
