@@ -66,6 +66,12 @@ Live feed (needs internet): `python scripts/gdelt_live.py --once` then `python s
 
 http://localhost:8000. Protest view → Kenya → the red week in June 2024 → the news articles behind it.
 
+**Globe** (http://localhost:8000/globe): the week of 24 Jun 2024, 818,493 events at the coordinates
+GDELT geocoded from each article (`ActionGeo_Lat/Long`, not placed by hand). The continents appear
+from where news happens. Click **Kenya +20.5** in the list → it turns to Kenya and shows the real
+articles (police firing on finance-bill protesters, Nairobi). Toggle **Conflict**. Rebuild for
+another week: `python scripts/build_globe.py --start 2025-07-07` (about 6 s).
+
 ## 7. Models
 
 ```bash

@@ -410,6 +410,11 @@ def eda_page():
     return FileResponse(STATIC / "eda.html")
 
 
+@app.get("/globe")
+def globe_page():
+    return FileResponse(STATIC / "globe.html")
+
+
 @app.get("/story")
 def story_page():
     return FileResponse(STATIC / "story.html")
